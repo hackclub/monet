@@ -27,7 +27,9 @@ const RULES = {
   viewSeat: (role, t) => when(t.own || sponsorOfTeam(role, t) === "allow"),
   changeOwnSeat: (role, t) => {
     if (!t.own) return "deny";
-    return t.selfPaying || atLeast(role, "sponsor") ? "allow" : "ask";
+    // Being a sponsor is not enough: on someone else's team, that person pays, so they are asked.
+    const paysForIt = t.selfPaying || (role === "sponsor" && t.sponsored);
+    return paysForIt || atLeast(role, "operator") ? "allow" : "ask";
   },
   setOwnFunding: (role, t) => when(t.own && (t.selfPaying || atLeast(role, "sponsor"))),
   /** Add, suspend, remove or change someone's seat. */

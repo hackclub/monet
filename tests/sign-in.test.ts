@@ -178,6 +178,17 @@ test("the temporary list gives a role to someone with no entitlements", async ()
   expect(session?.user.role).toBe("operator");
 });
 
+test("each Hack Club account has one person, kept up to date at every sign-in", async () => {
+  const ash = { sub: "ident!ash", email: "ash@example.com", name: "Ash" };
+  const first = await signIn(ash);
+  const again = await signIn({ ...ash, name: "Ash Moss", groups: ["claude-sponsor"] });
+  expect(again.session?.user.personId).toBe(first.session!.user.personId!);
+  const rows = await sql`select id, name, role from people where hca_id = 'ident!ash'`;
+  expect([...rows]).toEqual([
+    { id: first.session!.user.personId!, name: "Ash Moss", role: "sponsor" },
+  ]);
+});
+
 test("someone Hack Club Auth turns away gets no session and lands on the sign-in page", async () => {
   const { callback, session } = await signIn(robin, "error=access_denied");
   expect(callback.headers.get("location")).toMatch(/\/sign-in\?error=access_denied/);

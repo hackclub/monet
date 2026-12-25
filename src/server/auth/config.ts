@@ -36,6 +36,7 @@ export function createAuth(options: Options) {
     user: {
       additionalFields: {
         slackId: { type: "string", required: false, input: false },
+        personId: { type: "string", required: false, input: false },
         role: { type: "string", required: true, defaultValue: "member", input: false },
       },
     },
@@ -58,9 +59,20 @@ export function createAuth(options: Options) {
             if (!account?.idToken) throw new Error("Hack Club Auth sent no ID token");
             // better-auth verified this token's signature, issuer, audience and nonce already.
             const claims = decodeJwt(account.idToken);
+            const user = await internalAdapter.findUserById(session.userId);
+            if (!user) throw new Error("The user does not exist");
+            const slackId = typeof claims.slack_id === "string" ? claims.slack_id : null;
+            const role = resolveRole(account.accountId, claims.groups, temporaryRoles);
+            const person = { name: user.name, slackId, role };
+            const [saved] = await db
+              .insert(schema.people)
+              .values({ hcaId: account.accountId, ...person })
+              .onConflictDoUpdate({ target: schema.people.hcaId, set: person })
+              .returning({ id: schema.people.id });
             await internalAdapter.updateUser(session.userId, {
-              slackId: typeof claims.slack_id === "string" ? claims.slack_id : null,
-              role: resolveRole(account.accountId, claims.groups, temporaryRoles),
+              slackId,
+              role,
+              personId: saved!.id,
             });
             // Monet never calls Hack Club Auth again, so it keeps none of the tokens.
             await internalAdapter.updateAccount(account.id, {

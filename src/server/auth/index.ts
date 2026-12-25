@@ -39,8 +39,10 @@ export function getAuth(): Auth {
 export const getViewer = cache(async (): Promise<Viewer | null> => {
   const session = await getAuth().api.getSession({ headers: await headers() });
   if (!session) return null;
-  const { id, name, role } = session.user;
-  return { id, name, role: role as Role };
+  const { id, name, role, personId } = session.user;
+  // Only a session from before people had their own table lacks this. Signing in again fixes it.
+  if (!personId) return null;
+  return { id, personId, name, role: role as Role };
 });
 
 /**

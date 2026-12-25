@@ -9,3 +9,12 @@ export const formatDay = (day: string) => short.format(parseDay(day));
 export const formatLongDay = (day: string) => long.format(parseDay(day));
 export const daysBetween = (from: string, to: string) =>
   Math.round((parseDay(to).getTime() - parseDay(from).getTime()) / 86_400_000);
+
+/** Billing days follow Hack Club HQ's clock, not the server's. */
+const newYork = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/New_York",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+export const dayInNewYork = (now: Date) => newYork.format(now);

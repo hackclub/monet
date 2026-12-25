@@ -1,5 +1,9 @@
-// better-auth's tables. The data model in docs/SCOPE.md joins them in build step 5.
+// better-auth's tables. Monet's own are in monet.ts.
 import { boolean, index, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+
+import { people } from "./monet";
+
+export * from "./monet";
 
 const day = (name: string) => timestamp(name, { withTimezone: true });
 const createdAt = () => day("created_at").notNull().defaultNow();
@@ -15,6 +19,7 @@ export const user = pgTable("user", {
   role: text("role", { enum: ["member", "sponsor", "operator", "owner"] })
     .notNull()
     .default("member"),
+  personId: text("person_id").references(() => people.id),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
