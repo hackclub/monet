@@ -1,0 +1,23 @@
+@AGENTS.md
+
+# Monet
+
+Monet manages Claude seats for Hack Club HQ teams. The whole brief is [docs/SCOPE.md](docs/SCOPE.md). Read it before you start, and read [docs/DECISIONS.md](docs/DECISIONS.md) for what changed since.
+
+## Isolation rules
+
+The current Slack bot keeps handling payments. This project must not read from, write to or sign in to any live system except Hack Club Auth, for sign-in only.
+
+- Never add a live HCB, Slack or Anthropic credential to the project, its server or its environment. The app refuses to start if it finds one, or if a live flag is on.
+- All outgoing web requests go through `src/server/outbound.ts`, which allows only localhost and auth.hackclub.com.
+- HCB and Slack are local fakes until cutover is approved.
+- Bill codes start with `CM-`, never `PAY-` or `REC-`.
+- Never commit a real member list, CSV or ledger. All sample people are invented.
+- Never automate claude.ai, and never sign in to Orchard, HCB or Slack for this project.
+
+## Working here
+
+- Finish one build step in the scope, with passing tests and a commit, before the next. Stop where it says Stop.
+- Interface text lives in `src/lib/copy.ts`. Use Kumo components and color tokens only.
+- Always write "Hack Club".
+- Checks: `bun run typecheck`, `bun run lint`, `bun run format:check`, `bun test` (needs `docker compose up -d`).
