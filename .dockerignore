@@ -1,0 +1,9 @@
+*
+!commands
+!drizzle
+!src
+!bun.lock
+!next.config.ts
+!package.json
+!tsconfig.json
+**/.env*

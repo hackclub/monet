@@ -1,0 +1,85 @@
+# Taste
+
+Patterns from Barnav's Raindrop bookmarks tagged `design`, read on 25 December 2026. 36 of the 57 were opened and looked at, newest and highlighted first, favoring tools. Wealthsimple blocked the visit and Resend Studio showed only an email address, so neither is used. Raindrop was only read.
+
+Most of these are marketing pages, not dashboards. The patterns below are the parts that carry over to a tool.
+
+## Patterns
+
+### 1. Say the answer in one sentence, then explain it quietly
+
+A strong first sentence, with a second one in gray beside it.
+
+- Seen in: [beUI](https://beui.dev/), [Glyph](https://glyph.software/), [Droppy](https://getdroppy.app/), [Mintlify](https://www.mintlify.com/)
+- Screen: Overview, version A
+- Changes from the dry run: "$88.00 is due on January 19" replaces the row of four number tiles.
+
+### 2. Show the real rows
+
+The product itself is the picture: actual payments with a status and an amount.
+
+- Seen in: [Evervault](https://evervault.com/), [EasyUI](https://easyui.site/), [Hoplite](https://hoplite.sh/)
+- Screens: Overview, Billing, Queue
+- Changes from the dry run: version A sets the team out as bill lines that add up to the total, grouped by the HCB organization that pays.
+
+### 3. Lay a process out in stages
+
+Steps in order, each with a name and a short line under it.
+
+- Seen in: [How a neobank is built](https://gap.how/neobank), [sticky](https://sticky.hackclub.com/) (highlighted)
+- Screens: Overview, version B, and later the Queue
+- Changes from the dry run: the billing simulator in the side rail becomes a timeline across the top, and each step says when it applies.
+
+### 4. Rules instead of boxes
+
+Thin lines separate things. Cards are kept for what matters most.
+
+- Seen in: [GPUI](https://gpui.rs/), [Pi](https://pi.dev/), [Hermeus](https://hermeus.com/)
+- Screens: every side rail
+- Changes from the dry run: the rail loses its cards and uses hairlines.
+
+### 5. One color, used for one thing
+
+A mostly neutral page where the color marks the action.
+
+- Seen in: [boat](https://boat.dev/), [Helium](https://helium.computer/), [designs.here](https://designs.here/)
+- Screens: all
+- Changes from the dry run: blue is for the main button, usage bars and today's date. Status colors appear only on status badges.
+
+### 6. Plain words, a little warm
+
+Short labels that say what happens to you.
+
+- Seen in: [sticky](https://sticky.hackclub.com/) ("what do i get??", highlighted), [Pirate Ship](https://www.pirateship.com/), [Droppy](https://getdroppy.app/)
+- Screens: all text, and empty states in step 6
+- Changes from the dry run: "Suspend list" becomes "Seats at risk", with "Unpaid seats go to an admin" under it.
+
+## The two versions
+
+Barnav picked A, the Statement, on 25 December 2026.
+
+|               | A: Statement                                | B: Timeline                              |
+| ------------- | ------------------------------------------- | ---------------------------------------- |
+| Opens with    | One sentence: what is due and when          | Four figures and the billing cycle       |
+| Team shown as | Bill lines grouped by who pays              | One table with usage                     |
+| Best at       | "What am I paying, and why?"                | "Where are we, and who needs attention?" |
+| Weaker at     | Usage is left out, and large teams get long | More to read before the answer           |
+
+## Where taste and Kumo disagree
+
+Kumo wins by default. These are open for Barnav:
+
+- **Display type.** Many bookmarks use serif, mono or very large headings. Kumo keeps Inter, at 14px for content.
+- **Dark first.** About a third of the bookmarks are dark only. Monet follows the system setting and has a switch.
+- **Color for the mark.** Kumo's brand color is Cloudflare orange, so the mark uses Kumo's link blue.
+- **Motion and illustration.** Common in the bookmarks. Left out here, since this page is about money.
+
+## After the first review
+
+Barnav found the bill crowded and still. Since then:
+
+- **One line per person.** Name, seat, price. Emails moved off this page.
+- **Status only when something is not normal.** Three "Active" badges said nothing, and hid the one that mattered.
+- **Fold what is not needed yet.** People who pay for themselves, and what happens after a failed charge, open on request.
+- **Row actions appear when a row is pointed at or focused.** Touch screens always show them.
+- **Motion explains, then stops.** Sections rise in once, a highlight slides between rows, folds open smoothly and the theme fades. Nothing loops, and all of it is off when someone asks for reduced motion.

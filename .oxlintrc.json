@@ -1,0 +1,62 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "react", "nextjs", "jsx-a11y"],
+  "ignorePatterns": [".next/**", "out/**", "build/**", "next-env.d.ts"],
+  "rules": {
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "http",
+            "message": "Use fetch, which src/server/outbound.ts guards."
+          },
+          {
+            "name": "node:http",
+            "message": "Use fetch, which src/server/outbound.ts guards."
+          },
+          {
+            "name": "https",
+            "message": "Use fetch, which src/server/outbound.ts guards."
+          },
+          {
+            "name": "node:https",
+            "message": "Use fetch, which src/server/outbound.ts guards."
+          },
+          {
+            "name": "http2",
+            "message": "Use fetch, which src/server/outbound.ts guards."
+          },
+          {
+            "name": "node:http2",
+            "message": "Use fetch, which src/server/outbound.ts guards."
+          },
+          {
+            "name": "net",
+            "message": "Use fetch, which src/server/outbound.ts guards."
+          },
+          {
+            "name": "node:net",
+            "message": "Use fetch, which src/server/outbound.ts guards."
+          },
+          {
+            "name": "tls",
+            "message": "Use fetch, which src/server/outbound.ts guards."
+          },
+          {
+            "name": "node:tls",
+            "message": "Use fetch, which src/server/outbound.ts guards."
+          },
+          {
+            "name": "undici",
+            "message": "Use fetch, which src/server/outbound.ts guards."
+          },
+          {
+            "name": "axios",
+            "message": "Use fetch, which src/server/outbound.ts guards."
+          }
+        ]
+      }
+    ]
+  }
+}

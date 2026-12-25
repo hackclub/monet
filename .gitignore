@@ -45,3 +45,8 @@ yarn-error.log*
 
 # idea files
 .idea
+# real member lists must never be committed
+*.csv
+
+# the brief describes internal systems, and this repo is public
+/docs/SCOPE.md

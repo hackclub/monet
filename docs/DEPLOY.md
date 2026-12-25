@@ -1,0 +1,62 @@
+# Deploying Monet
+
+Orchard builds `main` with the `Dockerfile` and runs it. Barnav does every step on this page. Agents never sign in to Orchard.
+
+## First deploy
+
+### 1. Make a production app in Hack Club Auth
+
+Keep it separate from the development app. Give it the scopes `openid`, `profile`, `email`, `slack_id` and `groups`. The `groups` scope needs the app marked HQ official. Add the redirect URI in step 4, once the address is known.
+
+### 2. Make the project and database
+
+1. Create a project called `monet`.
+2. Add a Postgres 18 database called `monet-db`. Leave public access off.
+
+### 3. Add the app
+
+1. Deploy `hackclub/monet` from GitHub: branch `main`, using the `Dockerfile`.
+2. Set port 3000, one replica, 250m CPU and 512 MiB memory. Raise the memory if it restarts.
+3. Generate a domain with SSL. Leave Orchard's own login page off, because it would block Monet's MCP server later.
+4. Turn on the health check with the path `/api/health`, and turn on auto-deploy. Both are off by default.
+
+### 4. Set the variables
+
+| Name                     | Value                                                                              | Secret |
+| ------------------------ | ---------------------------------------------------------------------------------- | ------ |
+| `DATABASE_URL`           | The private connection address of `monet-db`                                       | Yes    |
+| `BETTER_AUTH_URL`        | `https://` and the generated domain, with no slash at the end                      | No     |
+| `BETTER_AUTH_SECRET`     | From `~/Keys/monet/production.env` on Lioness. Never reuse the one in `.env.local` | Yes    |
+| `HACKCLUB_CLIENT_ID`     | From the production app                                                            | No     |
+| `HACKCLUB_CLIENT_SECRET` | From the production app                                                            | Yes    |
+| `DRY_RUN`                | `true`                                                                             | No     |
+| `LIVE_HCB`               | `false`                                                                            | No     |
+| `LIVE_SLACK`             | `false`                                                                            | No     |
+| `LIVE_SEATS`             | `false`                                                                            | No     |
+| `TEMPORARY_ROLES`        | Only until the entitlements exist, such as `ident!abc=owner`                       | Yes    |
+
+Monet refuses to start if any other `LIVE_` variable is set, or if it finds an HCB, Slack or Anthropic credential.
+
+Then add `https://<domain>/api/auth/callback/hackclub` as the redirect URI of the production app.
+
+### 5. Check it
+
+- `https://<domain>/api/health` says `ok`.
+- Signing in lands on the overview, with the "Sample data" badge at the top.
+- The log has no line starting with "Monet refused to start" or "Monet could not update its database".
+
+## Everyday
+
+- **Release:** merge a passing pull request into `main`. The new version takes traffic once its health check passes.
+- **Undo:** redeploy the last good build in Orchard.
+- **Migrations:** they run when the server starts, one server at a time. Each must also work with the version before it, so undoing is safe: add columns first, and remove old ones in a later release. To run them by hand, use `bun run db:migrate` in the app's image.
+
+## Before real data goes in
+
+- [ ] Check who can open the Orchard project
+- [ ] Schedule daily database backups, and restore one to check it works
+- [ ] Set up the session revoker webhook in Hack Club Auth
+- [ ] Get the entitlements exposed to the production app, then remove `TEMPORARY_ROLES`
+- [ ] Move to the final domain. Change `BETTER_AUTH_URL` and the redirect URI together
+
+After build step 7, add a daily job that runs `bun run billing:daily` in the app's image at 15:00 UTC, with overlapping runs forbidden.

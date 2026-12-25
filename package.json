@@ -1,0 +1,55 @@
+{
+  "name": "monet",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev --hostname 127.0.0.1 --port 3000",
+    "build": "next build",
+    "lint": "oxlint .",
+    "format": "oxfmt .",
+    "format:check": "oxfmt --check .",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "bun test",
+    "smoke": "scripts/smoke.sh",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "bun ./commands/migrate",
+    "db:studio": "drizzle-kit studio --host 127.0.0.1"
+  },
+  "dependencies": {
+    "@cloudflare/kumo": "2.22.0",
+    "@fontsource-variable/inter": "^6.0.0",
+    "@phosphor-icons/react": "^2.1.10",
+    "@t3-oss/env-nextjs": "^0.13.11",
+    "@tanstack/react-query": "^5.108.10",
+    "@trpc/client": "^11.37.2",
+    "@trpc/react-query": "^11.28.5",
+    "@trpc/server": "^11.37.2",
+    "better-auth": "1.7.32",
+    "drizzle-orm": "^0.45.4",
+    "jose": "^6.3.1",
+    "motion": "12.43.0",
+    "next": "16.5.3",
+    "postgres": "^4.3.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "server-only": "^0.0.1",
+    "superjson": "^2.2.7",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/turbopack": "^4.3.5",
+    "@types/bun": "^1.5.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "drizzle-kit": "^0.31.11",
+    "oxfmt": "^0.84.0",
+    "oxlint": "^1.99.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2"
+  },
+  "ct3aMetadata": {
+    "initVersion": "7.40.0"
+  }
+}
