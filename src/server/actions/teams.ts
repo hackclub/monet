@@ -2,7 +2,7 @@ import { and, eq } from "drizzle-orm";
 
 import { atLeast } from "~/lib/roles";
 import { authorize } from "~/server/api/trpc";
-import { bills, fundingSources, memberships, teamMoves } from "~/server/db/schema";
+import { bills, fundingSources, memberships, outbox, teamMoves } from "~/server/db/schema";
 import {
   audit,
   enqueue,
@@ -181,5 +181,33 @@ export function answerMove(ctx: ActionContext, input: { moveId: string; accept: 
     if (input.accept) await finishMove(scope, seat, to.id);
     else await audit(scope, { action: "move.decline", target: move.accountId });
     return { status: input.accept ? "done" : "declined" } as const;
+  });
+}
+
+/** At most one reminder a day for each seat, whoever presses the button. */
+export function remind(ctx: ActionContext, input: { accountId: string }) {
+  return inTransaction(ctx, async (scope) => {
+    const { tx, viewer, today } = scope;
+    const { account, membership, target } = await lockAccount(scope, input.accountId);
+    authorize(viewer, "manageMember", target);
+    const open = await tx
+      .select()
+      .from(bills)
+      .where(and(eq(bills.accountId, account.id), eq(bills.status, "open")));
+    if (!membership || open.length === 0) return refuse("nothingToPay");
+    const key = `reminder:${account.id}:${today}`;
+    if ((await tx.$count(outbox, eq(outbox.dedupeKey, key))) > 0) refuse("remindedToday");
+    await enqueue(tx, {
+      channel: "slack",
+      key,
+      payload: {
+        to: membership.payerId,
+        notice: "reminder",
+        code: open.map((bill) => bill.code).join(", "),
+        cents: open.reduce((sum, bill) => sum + bill.amountCents, 0),
+      },
+    });
+    await audit(scope, { action: "member.remind", target: account.id });
+    return { status: "reminded" } as const;
   });
 }

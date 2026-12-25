@@ -1,0 +1,111 @@
+"use client";
+import { Button } from "@cloudflare/kumo";
+
+import { Flag, Page, PageHeader, PageTabs, Rows, RowText } from "~/components/page";
+import { Transfers } from "~/components/transfers";
+import { useChange } from "~/components/use-change";
+import { copy } from "~/lib/copy";
+import { formatCents } from "~/lib/format";
+import type { QueueData } from "~/server/views/pages";
+import { api } from "~/trpc/react";
+
+const text = copy.queuePage;
+const seatName = (seat: "standard" | "premium" | null) => seat && copy.seat[seat];
+
+export function QueueView({ data }: { data: QueueData }) {
+  const change = useChange();
+  const early = api.admin.openTaskEarly.useMutation(change(text.startedEarly));
+  const approve = api.admin.approveRefund.useMutation(change(text.approved));
+  return (
+    <Page>
+      <PageHeader title={copy.pages.queue.title} detail={text.later} />
+      <PageTabs
+        tabs={[
+          {
+            value: "seats",
+            label: text.tabs.seats,
+            count: data.tasks.length,
+            content: (
+              <div className="grid gap-10">
+                <Rows items={data.tasks} itemKey={(task) => task.id} empty={text.none}>
+                  {(task) => (
+                    <>
+                      <RowText title={task.name}>
+                        <span>
+                          {text.task[task.action]!(seatName(task.to), seatName(task.from))}
+                        </span>
+                        <span className="truncate">{task.email}</span>
+                      </RowText>
+                      <span className="shrink-0 text-kumo-subtle">
+                        {task.days > 1 ? <Flag>{text.age(task.days)}</Flag> : text.age(task.days)}
+                      </span>
+                    </>
+                  )}
+                </Rows>
+                <Rows title={text.notPaid} items={data.unpaid} itemKey={(bill) => bill.id}>
+                  {(bill) => (
+                    <>
+                      <RowText title={bill.name}>
+                        <span>
+                          {copy.billKind[bill.kind]}, {copy.seat[bill.seat]}
+                        </span>
+                        <span>
+                          {bill.code}, {formatCents(bill.cents)}
+                        </span>
+                      </RowText>
+                      <Button
+                        size="sm"
+                        disabled={early.isPending}
+                        aria-label={`${text.startEarly}: ${bill.name}`}
+                        onClick={() => early.mutate({ billId: bill.id })}
+                      >
+                        {text.startEarly}
+                      </Button>
+                    </>
+                  )}
+                </Rows>
+              </div>
+            ),
+          },
+          {
+            value: "transfers",
+            label: text.tabs.transfers,
+            count: data.moves.length,
+            content: <Transfers moves={data.moves} empty={text.noTransfers} />,
+          },
+          {
+            value: "refunds",
+            label: text.tabs.refunds,
+            count: data.refunds.length,
+            content: (
+              <Rows items={data.refunds} itemKey={(r) => r.id} empty={text.noRefunds}>
+                {(refund) => (
+                  <>
+                    <RowText title={text.refund(refund.to, refund.code)}>
+                      {text.reasons[refund.reason]}
+                    </RowText>
+                    <span className="text-kumo-subtle tabular-nums">
+                      {formatCents(refund.cents)}
+                    </span>
+                    {refund.mine ? (
+                      <span className="text-kumo-subtle">{text.yours}</span>
+                    ) : (
+                      <Button
+                        size="sm"
+                        disabled={approve.isPending}
+                        aria-label={`${text.approve}: ${refund.code}`}
+                        onClick={() => approve.mutate({ refundId: refund.id })}
+                      >
+                        {text.approve}
+                      </Button>
+                    )}
+                  </>
+                )}
+              </Rows>
+            ),
+          },
+        ]}
+      />
+    </Page>
+  );
+}

@@ -42,7 +42,7 @@ Then add `https://<domain>/api/auth/callback/hackclub` as the redirect URI of th
 ### 5. Check it
 
 - `https://<domain>/api/health` says `ok`.
-- Signing in lands on the overview, with the "Sample data" badge at the top.
+- Signing in lands on the overview, with the "Dry run" badge at the top.
 - The log has no line starting with "Monet refused to start" or "Monet could not update its database".
 
 ## Everyday

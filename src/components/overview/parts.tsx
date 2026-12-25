@@ -1,147 +1,143 @@
 "use client";
-import { Button, DropdownMenu } from "@cloudflare/kumo";
-import { ClockIcon, DotsThreeIcon, WarningIcon } from "@phosphor-icons/react";
+import { Button } from "@cloudflare/kumo";
+import { ClockIcon, WarningIcon } from "@phosphor-icons/react";
+import { useState } from "react";
 
 import { GlideList } from "~/components/glide-list";
+import { Flag, RowText } from "~/components/page";
 import { Reveal } from "~/components/reveal";
-import { useNotBuilt } from "~/components/use-not-built";
+import { ChangeSeatDialog } from "~/components/seat-menu";
+import { useChange } from "~/components/use-change";
 import { copy } from "~/lib/copy";
 import { formatCents, formatDay } from "~/lib/format";
-import { SEAT_CENTS } from "~/lib/seats";
 import { splitSchedule } from "~/lib/statement";
-import type { Member, Overview } from "~/server/sample/overview";
+import type { BillView, CycleView, PriceView, SeatView } from "~/server/views/seats";
+import { api } from "~/trpc/react";
 
-/** A status shows only when something is not normal, so it stands out when it does. */
-export function MemberRow({ member, you }: { member: Member; you: boolean }) {
+/** People who still have to pay for their own seat. The icon and wording get firmer over time. */
+export function WaitingForPayment({ seats, today }: { seats: SeatView[]; today: string }) {
+  const change = useChange();
+  const remind = api.members.remind.useMutation(change(copy.statement.reminded));
+  const detail = (seat: SeatView) => {
+    const kind = copy.seat[seat.seat ?? "standard"];
+    if (today >= seat.graceOn) return copy.statement.suspendedOn(kind, seat.suspendedOn);
+    return today < seat.chargesOn
+      ? copy.statement.chargedOn(kind, seat.chargesOn)
+      : copy.statement.tryingAgain(kind, seat.chargesOn);
+  };
+  return (
+    <section aria-label={copy.statement.waiting} className="enter px-2 [--i:1]">
+      <GlideList items={seats} itemKey={(seat) => seat.id}>
+        {(seat) => {
+          const inGrace = today >= seat.graceOn;
+          const Icon = inGrace ? WarningIcon : ClockIcon;
+          return (
+            <>
+              <span
+                aria-hidden
+                className={`grid size-9 shrink-0 place-items-center rounded-full ${inGrace ? "bg-kumo-danger-tint text-kumo-danger" : "bg-kumo-warning-tint text-kumo-warning"}`}
+              >
+                <Icon size={18} weight="bold" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="font-medium">{copy.statement.notPaid(seat.name)}</p>
+                <p className="text-kumo-subtle">{detail(seat)}</p>
+              </div>
+              <Button
+                size="sm"
+                loading={remind.isPending && remind.variables.accountId === seat.id}
+                onClick={() => remind.mutate({ accountId: seat.id })}
+                aria-label={copy.statement.remindName(seat.name)}
+              >
+                {copy.statement.remind}
+              </Button>
+              <span className="text-kumo-subtle tabular-nums max-sm:hidden">
+                {formatCents(seat.owedCents)}
+              </span>
+            </>
+          );
+        }}
+      </GlideList>
+    </section>
+  );
+}
+
+export function YourSeat({
+  seat,
+  prices,
+  asks,
+}: {
+  seat: SeatView;
+  prices: PriceView;
+  asks: boolean;
+}) {
+  const [state, setState] = useState({ open: false, count: 0 });
+  const kind = seat.seat;
+  return (
+    <section className="grid justify-items-start gap-1">
+      <h2 className="text-kumo-subtle">{copy.overview.yourSeat}</h2>
+      {kind && (
+        <p>
+          <span className="font-medium">{copy.seat[kind]}</span>
+          <span className="text-kumo-subtle">
+            , {formatCents(prices.monthly[kind])} {copy.overview.perMonth}
+          </span>
+        </p>
+      )}
+      {seat.renewalSeat && (
+        <p className="text-kumo-subtle">
+          {copy.seatMenu.switchesTo(copy.seat[seat.renewalSeat], prices.renewsOn)}
+        </p>
+      )}
+      {seat.status !== "active" && <Flag>{copy.status[seat.status]}</Flag>}
+      {seat.upgradeTo && <Flag>{copy.seatMenu.upgrading}</Flag>}
+      {seat.renews && (
+        <Button
+          size="sm"
+          className="mt-2"
+          onClick={() => setState(({ count }) => ({ open: true, count: count + 1 }))}
+        >
+          {copy.seatMenu.seat}
+        </Button>
+      )}
+      <ChangeSeatDialog
+        key={state.count}
+        open={state.open}
+        onClose={() => setState((old) => ({ ...old, open: false }))}
+        seat={seat}
+        prices={prices}
+        asks={asks}
+      />
+    </section>
+  );
+}
+
+export function RecentBills({ bills }: { bills: BillView[] }) {
+  if (bills.length === 0) return null;
+  return (
+    <section className="enter grid gap-2 px-2 [--i:4]">
+      <h2 className="px-4 font-medium">{copy.overview.recentBills}</h2>
+      <GlideList items={bills} itemKey={(bill) => bill.id}>
+        {(bill) => <BillRow bill={bill} />}
+      </GlideList>
+    </section>
+  );
+}
+
+export function BillRow({ bill }: { bill: BillView }) {
   return (
     <>
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-kumo-default">
-          {member.name}
-          {you && <span className="text-kumo-subtle"> ({copy.overview.you})</span>}
-        </p>
-        <p className="flex flex-wrap items-center gap-x-3 text-kumo-subtle">
-          {copy.seat[member.seat]}
-          {member.status !== "active" && (
-            <span className="flex items-center gap-1.5 text-kumo-warning">
-              <span aria-hidden className="size-1.5 rounded-full bg-kumo-warning" />
-              {copy.status[member.status]}
-            </span>
-          )}
-        </p>
-      </div>
-      <RowActions name={member.name} />
-      <span className="text-kumo-subtle tabular-nums">{formatCents(SEAT_CENTS[member.seat])}</span>
+      <RowText title={copy.overview.bill(copy.billKind[bill.kind], bill.name)}>
+        <span>{copy.billingPage.sent(bill.code, bill.on)}</span>
+        {bill.status !== "paid" && <Flag>{copy.billStatus[bill.status]}</Flag>}
+      </RowText>
+      <span className="text-kumo-subtle tabular-nums">{formatCents(bill.cents)}</span>
     </>
   );
 }
 
-/** People who still have to pay for their own seat. The icon and wording get firmer over time. */
-export function WaitingForPayment({
-  members,
-  cycle,
-  today,
-}: {
-  members: Member[];
-  cycle: Overview["cycle"];
-  today: string;
-}) {
-  const notBuilt = useNotBuilt();
-  const graceOn = cycle.steps.find((step) => step.id === "grace")?.on ?? cycle.renewsOn;
-  const inGrace = today >= graceOn;
-  const Icon = inGrace ? WarningIcon : ClockIcon;
-  const detail = (seat: string) => {
-    if (inGrace) return copy.statement.suspendedOn(seat, cycle.renewsOn);
-    return today < cycle.chargesOn
-      ? copy.statement.chargedOn(seat, cycle.chargesOn)
-      : copy.statement.tryingAgain(seat, cycle.chargesOn);
-  };
-  return (
-    <section aria-label={copy.statement.waiting} className="enter px-2 [--i:1]">
-      <GlideList items={members} itemKey={(m) => m.id}>
-        {(member) => (
-          <>
-            <span
-              aria-hidden
-              className={`grid size-9 shrink-0 place-items-center rounded-full ${inGrace ? "bg-kumo-danger-tint text-kumo-danger" : "bg-kumo-warning-tint text-kumo-warning"}`}
-            >
-              <Icon size={18} weight="bold" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="font-medium">{copy.statement.notPaid(member.name)}</p>
-              <p className="text-kumo-subtle">{detail(copy.seat[member.seat])}</p>
-            </div>
-            <Button
-              size="sm"
-              onClick={notBuilt}
-              aria-label={copy.statement.remindName(member.name)}
-            >
-              {copy.statement.remind}
-            </Button>
-            <span className="text-kumo-subtle tabular-nums max-sm:hidden">
-              {formatCents(SEAT_CENTS[member.seat])}
-            </span>
-          </>
-        )}
-      </GlideList>
-    </section>
-  );
-}
-
-/** Hidden until the row is pointed at or focused. Touch screens always show it. */
-function RowActions({ name }: { name: string }) {
-  const notBuilt = useNotBuilt();
-  const { actions } = copy.overview;
-  return (
-    <DropdownMenu>
-      <DropdownMenu.Trigger
-        render={
-          <Button
-            variant="ghost"
-            size="sm"
-            shape="square"
-            icon={<DotsThreeIcon weight="bold" />}
-            aria-label={copy.overview.rowActions(name)}
-            className="transition-opacity duration-200 group-hover/row:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100 [@media(hover:hover)]:not-group-hover/row:not-focus-visible:not-data-popup-open:opacity-0"
-          />
-        }
-      />
-      <DropdownMenu.Content>
-        <DropdownMenu.Item onClick={notBuilt}>{actions.seat}</DropdownMenu.Item>
-        <DropdownMenu.Item onClick={notBuilt}>{actions.payer}</DropdownMenu.Item>
-        <DropdownMenu.Separator />
-        <DropdownMenu.Item onClick={notBuilt}>{actions.suspend}</DropdownMenu.Item>
-        <DropdownMenu.Item variant="danger" onClick={notBuilt}>
-          {actions.remove}
-        </DropdownMenu.Item>
-      </DropdownMenu.Content>
-    </DropdownMenu>
-  );
-}
-
-export function RecentBills({ bills }: { bills: Overview["recentBills"] }) {
-  return (
-    <section className="enter grid gap-2 px-2 [--i:4]">
-      <h2 className="px-4 font-medium">{copy.overview.recentBills}</h2>
-      <GlideList items={bills} itemKey={(b) => b.code}>
-        {(bill) => (
-          <>
-            <div className="min-w-0 flex-1">
-              <p className="truncate">
-                {copy.overview.bill(copy.billKind[bill.kind], bill.detail)}
-              </p>
-              <p className="text-kumo-subtle">{copy.overview.paidOn(bill.on)}</p>
-            </div>
-            <span className="text-kumo-subtle tabular-nums">{formatCents(bill.cents)}</span>
-          </>
-        )}
-      </GlideList>
-    </section>
-  );
-}
-
 /** The dates that always happen. What follows a failed charge is folded away. */
-export function Schedule({ cycle, today }: { cycle: Overview["cycle"]; today: string }) {
+export function Schedule({ cycle, today }: { cycle: CycleView; today: string }) {
   const { usual, ifUnpaid } = splitSchedule(cycle.steps);
   const next = usual.find((step) => step.on >= today)?.id;
   return (

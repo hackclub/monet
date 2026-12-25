@@ -14,6 +14,7 @@
     "smoke": "scripts/smoke.sh",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "bun ./commands/migrate",
+    "db:seed": "bun ./commands/seed",
     "db:studio": "drizzle-kit studio --host 127.0.0.1"
   },
   "dependencies": {

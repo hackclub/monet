@@ -1,0 +1,31 @@
+"use client";
+import { useKumoToastManager } from "@cloudflare/kumo";
+import type { TRPCClientErrorLike } from "@trpc/client";
+import { useRouter } from "next/navigation";
+
+import { copy } from "~/lib/copy";
+import type { AppRouter } from "~/server/api/root";
+
+/** Only refusals Monet wrote itself are shown as they are. */
+function explain(error: TRPCClientErrorLike<AppRouter>) {
+  const code = error.data?.code;
+  if (code === "CONFLICT" || code === "NOT_FOUND") return error.message;
+  return code === "FORBIDDEN" ? copy.failed.forbidden : copy.failed.unknown;
+}
+
+/** What every change does afterwards: say what happened, then load the page's data again. */
+export function useChange() {
+  const toasts = useKumoToastManager();
+  const router = useRouter();
+  return <T>(message: string | ((result: T) => string), close?: () => void) => ({
+    onSuccess(result: T) {
+      const title = typeof message === "string" ? message : message(result);
+      toasts.add({ title, variant: "success" });
+      close?.();
+      router.refresh();
+    },
+    onError(error: TRPCClientErrorLike<AppRouter>) {
+      toasts.add({ title: copy.failed.title, description: explain(error), variant: "error" });
+    },
+  });
+}

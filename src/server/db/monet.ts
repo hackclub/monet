@@ -335,6 +335,33 @@ export const refunds = pgTable(
   ],
 );
 
+/** Servers people want for everyone. An owner adds the approved ones in Claude by hand. */
+export const mcpRequests = pgTable(
+  "mcp_requests",
+  {
+    id: id(),
+    requesterId: text("requester_id")
+      .notNull()
+      .references(() => people.id),
+    name: text("name").notNull(),
+    url: text("url").notNull(),
+    /** Who looks after the server, as the requester wrote it. */
+    owner: text("owner").notNull(),
+    auth: text("auth", { enum: ["none", "oauth", "key"] }).notNull(),
+    repoUrl: text("repo_url"),
+    dataAccess: text("data_access").notNull(),
+    status: text("status", { enum: ["waiting", "approved", "declined"] })
+      .notNull()
+      .default("waiting"),
+    reviewerId: text("reviewer_id").references(() => people.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("mcp_requests_status_idx").on(t.status),
+    check("mcp_requests_reviewed", sql`${t.status} = 'waiting' or ${t.reviewerId} is not null`),
+  ],
+);
+
 export const settings = pgTable("settings", {
   key: text("key").primaryKey(),
   value: jsonb("value").notNull(),

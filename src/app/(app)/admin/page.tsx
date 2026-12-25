@@ -1,7 +1,8 @@
-import { PageStub } from "~/components/page-stub";
+import { AdminView } from "~/components/admin-view";
 import { requirePage } from "~/server/auth";
+import { api } from "~/trpc/server";
 
 export default async function Page() {
   await requirePage("/admin");
-  return <PageStub name="adminOverview" />;
+  return <AdminView data={await api.pages.admin()} />;
 }
