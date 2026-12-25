@@ -4,9 +4,12 @@ import { ZodError } from "zod";
 
 import { decide, type Action, type Target } from "~/lib/permissions";
 import type { Role } from "~/lib/roles";
+import type { Db } from "~/server/db";
 
-export type Viewer = { id: string; name: string; role: Role };
-export type Context = { viewer: Viewer | null };
+/** `personId` is the viewer's row in `people`, which seats, teams and bills point to. */
+export type Viewer = { id: string; personId: string; name: string; role: Role };
+/** `today` is a calendar day in New York. Tests set it. */
+export type Context = { viewer: Viewer | null; db: Db; today: string; via: "web" | "mcp" };
 
 const t = initTRPC.context<Context>().create({
   transformer: superjson,

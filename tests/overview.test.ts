@@ -6,7 +6,10 @@ import { buildStatement, splitSchedule } from "../src/lib/statement";
 import { createCaller } from "../src/server/api/root";
 
 const data = await createCaller({
-  viewer: { id: "robin", name: "Robin Vale", role: "sponsor" },
+  viewer: { id: "robin", personId: "robin", name: "Robin Vale", role: "sponsor" },
+  db: null as never,
+  today: "2027-01-13",
+  via: "web",
 }).overview.get();
 
 test("the statement groups seats by source and leaves out people who pay for themselves", () => {

@@ -25,7 +25,8 @@ const TABLE: [Action, Target, Decision, Decision, Decision, Decision][] = [
   ["viewSeat", own, "allow", "allow", "allow", "allow"],
   ["viewSeat", sponsored, "deny", "allow", "allow", "allow"],
   ["viewSeat", {}, "deny", "deny", "allow", "allow"],
-  ["changeOwnSeat", own, "ask", "allow", "allow", "allow"],
+  ["changeOwnSeat", own, "ask", "ask", "allow", "allow"],
+  ["changeOwnSeat", { ...own, sponsored: true }, "ask", "allow", "allow", "allow"],
   ["changeOwnSeat", { ...own, selfPaying: true }, "allow", "allow", "allow", "allow"],
   ["changeOwnSeat", {}, "deny", "deny", "deny", "deny"],
   ["setOwnFunding", own, "deny", "allow", "allow", "allow"],
@@ -78,10 +79,11 @@ test.each(["robin@example.org=owner", "ident!a", "ident!a=admin", "ident!a=owner
   (value) => expect(() => parseTemporaryRoles(value)).toThrow("TEMPORARY_ROLES"),
 );
 
-const viewer = (role: Role) => ({ id: role, name: role, role });
+const viewer = (role: Role) => ({ id: role, personId: role, name: role, role });
+const context = { db: null as never, today: "2027-01-08", via: "web" as const };
 
 test("no API call works without signing in", async () => {
-  const caller = createCaller({ viewer: null }) as unknown as Record<
+  const caller = createCaller({ ...context, viewer: null }) as unknown as Record<
     string,
     Record<string, () => Promise<unknown>>
   >;
@@ -95,7 +97,8 @@ test("no API call works without signing in", async () => {
 
 test("a role-only API call checks the role on the server", async () => {
   const router = createTRPCRouter({ work: procedureFor("workQueue").mutation(() => "done") });
-  const as = (v: ReturnType<typeof viewer> | null) => createCallerFactory(router)({ viewer: v });
+  const as = (v: ReturnType<typeof viewer> | null) =>
+    createCallerFactory(router)({ ...context, viewer: v });
   await expect(as(null).work()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
   await expect(as(viewer("sponsor")).work()).rejects.toMatchObject({ code: "FORBIDDEN" });
   expect(await as(viewer("operator")).work()).toBe("done");
