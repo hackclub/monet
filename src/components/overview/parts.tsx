@@ -1,6 +1,6 @@
 "use client";
 import { Button, DropdownMenu } from "@cloudflare/kumo";
-import { DotsThreeIcon } from "@phosphor-icons/react";
+import { ClockIcon, DotsThreeIcon, WarningIcon } from "@phosphor-icons/react";
 
 import { GlideList } from "~/components/glide-list";
 import { Reveal } from "~/components/reveal";
@@ -36,6 +36,58 @@ export function MemberRow({ member, you }: { member: Member; you: boolean }) {
   );
 }
 
+/** People who still have to pay for their own seat. The icon and wording get firmer over time. */
+export function WaitingForPayment({
+  members,
+  cycle,
+  today,
+}: {
+  members: Member[];
+  cycle: Overview["cycle"];
+  today: string;
+}) {
+  const notBuilt = useNotBuilt();
+  const graceOn = cycle.steps.find((step) => step.id === "grace")?.on ?? cycle.renewsOn;
+  const inGrace = today >= graceOn;
+  const Icon = inGrace ? WarningIcon : ClockIcon;
+  const detail = (seat: string) => {
+    if (inGrace) return copy.statement.suspendedOn(seat, cycle.renewsOn);
+    return today < cycle.chargesOn
+      ? copy.statement.chargedOn(seat, cycle.chargesOn)
+      : copy.statement.tryingAgain(seat, cycle.chargesOn);
+  };
+  return (
+    <section aria-label={copy.statement.waiting} className="enter px-2 [--i:1]">
+      <GlideList items={members} itemKey={(m) => m.id}>
+        {(member) => (
+          <>
+            <span
+              aria-hidden
+              className={`grid size-9 shrink-0 place-items-center rounded-full ${inGrace ? "bg-kumo-danger-tint text-kumo-danger" : "bg-kumo-warning-tint text-kumo-warning"}`}
+            >
+              <Icon size={18} weight="bold" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="font-medium">{copy.statement.notPaid(member.name)}</p>
+              <p className="text-kumo-subtle">{detail(copy.seat[member.seat])}</p>
+            </div>
+            <Button
+              size="sm"
+              onClick={notBuilt}
+              aria-label={copy.statement.remindName(member.name)}
+            >
+              {copy.statement.remind}
+            </Button>
+            <span className="text-kumo-subtle tabular-nums max-sm:hidden">
+              {formatCents(SEAT_CENTS[member.seat])}
+            </span>
+          </>
+        )}
+      </GlideList>
+    </section>
+  );
+}
+
 /** Hidden until the row is pointed at or focused. Touch screens always show it. */
 function RowActions({ name }: { name: string }) {
   const notBuilt = useNotBuilt();
@@ -48,7 +100,7 @@ function RowActions({ name }: { name: string }) {
             variant="ghost"
             size="sm"
             shape="square"
-            icon={DotsThreeIcon}
+            icon={<DotsThreeIcon weight="bold" />}
             aria-label={copy.overview.rowActions(name)}
             className="transition-opacity duration-200 group-hover/row:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100 [@media(hover:hover)]:not-group-hover/row:not-focus-visible:not-data-popup-open:opacity-0"
           />
@@ -69,7 +121,7 @@ function RowActions({ name }: { name: string }) {
 
 export function RecentBills({ bills }: { bills: Overview["recentBills"] }) {
   return (
-    <section className="enter grid gap-2 px-2 [--i:3]">
+    <section className="enter grid gap-2 px-2 [--i:4]">
       <h2 className="px-4 font-medium">{copy.overview.recentBills}</h2>
       <GlideList items={bills} itemKey={(b) => b.code}>
         {(bill) => (

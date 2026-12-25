@@ -1,5 +1,6 @@
 // Every word the interface shows lives here. This is placeholder text: a person rewrites it before launch.
 import { formatCents, formatDay, formatLongDay } from "./format";
+import type { StepId } from "./billing/calendar";
 import type { PageName } from "./pages";
 
 const seats = (n: number) => `${n} ${n === 1 ? "seat" : "seats"}`;
@@ -76,19 +77,30 @@ export const copy = {
     total: "Total",
     notOnBill: (n: number) =>
       n === 1 ? "1 person pays for their own seat" : `${n} people pay for their own seats`,
+    alreadyPaid: (n: number) =>
+      n === 1
+        ? "1 person has paid for their own seat"
+        : `${n} people have paid for their own seats`,
+    waiting: "Waiting for payment",
+    notPaid: (name: string) => `${name} has not paid yet`,
+    chargedOn: (seat: string, day: string) => `${seat}, charged on ${formatDay(day)}`,
+    tryingAgain: (seat: string, day: string) => `${seat}, late since ${formatDay(day)}`,
+    suspendedOn: (seat: string, day: string) => `${seat}, suspended on ${formatDay(day)}`,
+    remind: "Remind",
+    remindName: (name: string) => `Remind ${name}`,
     schedule: "Before renewal",
     ifUnpaid: "If a charge fails",
   },
   steps: {
-    created: { name: "Bill sent" },
-    primary: { name: "Charge" },
+    created: { name: "Bill sent", note: "" },
+    primary: { name: "Charge", note: "" },
     retry: { name: "Second try", note: "Only if the first charge failed" },
     backup: { name: "Backup charged", note: "Only if your primary source failed" },
     notice: { name: "Final notice", note: "Only if the bill is still unpaid" },
-    suspend: {
-      name: "Seats at risk",
-      note: "Unpaid seats go to an admin, and are suspended at renewal",
+    grace: {
+      name: "Grace week starts",
+      note: "Pay before renewal to keep your seats. After that they are suspended",
     },
-    renewal: { name: "Renewal" },
-  },
+    renewal: { name: "Renewal", note: "" },
+  } satisfies Record<StepId, { name: string; note: string }>,
 };

@@ -1,5 +1,6 @@
 // Invented people, programs and money. Nothing here comes from a real Hack Club record.
 
+import { scheduleFor, type StepId } from "~/lib/billing/calendar";
 import type { Seat } from "~/lib/seats";
 
 export type Member = {
@@ -10,6 +11,8 @@ export type Member = {
   status: "active" | "queued";
   /** Null when the member pays for their own seat. */
   sourceId: string | null;
+  /** Whether this month's renewal bill is paid. */
+  paid: boolean;
   usagePercent: number;
 };
 
@@ -21,6 +24,7 @@ const members: Member[] = [
     seat: "premium",
     status: "active",
     sourceId: "lighthouse",
+    paid: false,
     usagePercent: 82,
   },
   {
@@ -30,6 +34,7 @@ const members: Member[] = [
     seat: "standard",
     status: "active",
     sourceId: "lighthouse",
+    paid: false,
     usagePercent: 4,
   },
   {
@@ -39,6 +44,7 @@ const members: Member[] = [
     seat: "premium",
     status: "queued",
     sourceId: "maps",
+    paid: false,
     usagePercent: 64,
   },
   {
@@ -48,12 +54,26 @@ const members: Member[] = [
     seat: "standard",
     status: "active",
     sourceId: null,
+    paid: false,
     usagePercent: 38,
+  },
+  {
+    id: "wren",
+    name: "Wren Abbey",
+    email: "wren@example.net",
+    seat: "standard",
+    status: "active",
+    sourceId: null,
+    paid: true,
+    usagePercent: 21,
   },
 ];
 
+const renewsOn = "2027-01-26";
+const schedule = scheduleFor(renewsOn);
+
 export const sampleOverview = {
-  today: "2027-01-14",
+  today: "2027-01-11",
   viewer: { id: "robin", name: "Robin Vale", seat: "premium" as Seat },
   members,
   sources: [
@@ -62,17 +82,9 @@ export const sampleOverview = {
     { id: "reading", name: "Reading Room", role: "backup" as const },
   ],
   cycle: {
-    renewsOn: "2027-01-26",
-    chargesOn: "2027-01-19",
-    steps: [
-      { id: "created", on: "2027-01-16" },
-      { id: "primary", on: "2027-01-19" },
-      { id: "retry", on: "2027-01-21" },
-      { id: "backup", on: "2027-01-22" },
-      { id: "notice", on: "2027-01-24" },
-      { id: "suspend", on: "2027-01-25" },
-      { id: "renewal", on: "2027-01-26" },
-    ] as const,
+    renewsOn,
+    chargesOn: schedule.primary,
+    steps: (Object.keys(schedule) as StepId[]).map((id) => ({ id, on: schedule[id] })),
   },
   recentBills: [
     {
@@ -85,7 +97,7 @@ export const sampleOverview = {
     },
     {
       code: "CM-1031",
-      on: "2026-12-19",
+      on: "2026-12-13",
       kind: "renewal" as const,
       detail: "3 seats",
       cents: 5600,
@@ -93,7 +105,7 @@ export const sampleOverview = {
     },
     {
       code: "CM-1017",
-      on: "2026-11-19",
+      on: "2026-11-13",
       kind: "renewal" as const,
       detail: "2 seats",
       cents: 4800,

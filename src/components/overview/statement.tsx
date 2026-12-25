@@ -10,7 +10,7 @@ import { formatCents } from "~/lib/format";
 import { SEAT_CENTS } from "~/lib/seats";
 import { buildStatement } from "~/lib/statement";
 import type { Member, Overview } from "~/server/sample/overview";
-import { MemberRow, RecentBills, Schedule } from "./parts";
+import { MemberRow, RecentBills, Schedule, WaitingForPayment } from "./parts";
 
 /** Longer teams start folded, so the total is always in view. */
 const OPEN_UP_TO = 5;
@@ -18,7 +18,7 @@ const OPEN_UP_TO = 5;
 /** One sentence says what is due. Everything under it is the detail, opened when wanted. */
 export function StatementOverview({ data }: { data: Overview }) {
   const notBuilt = useNotBuilt();
-  const { groups, selfPaying, seats, cents } = buildStatement(data);
+  const { groups, waiting, selfPaying, seats, cents } = buildStatement(data);
   const { cycle, viewer } = data;
   const people = (members: Member[]) => (
     <GlideList items={members} itemKey={(m) => m.id}>
@@ -40,9 +40,12 @@ export function StatementOverview({ data }: { data: Overview }) {
           {copy.overview.addMember}
         </Button>
       </header>
+      {waiting.length > 0 && (
+        <WaitingForPayment members={waiting} cycle={cycle} today={data.today} />
+      )}
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-12 lg:grid-cols-[minmax(0,1fr)_15rem] lg:gap-16">
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-12">
-          <section aria-label={copy.statement.next} className="enter [--i:1]">
+          <section aria-label={copy.statement.next} className="enter [--i:2]">
             <LayerCard className="p-2">
               {groups.map(({ source, members, cents: subtotal }) => (
                 <Reveal
@@ -61,7 +64,13 @@ export function StatementOverview({ data }: { data: Overview }) {
             </LayerCard>
             {selfPaying.length > 0 && (
               <div className="mt-2 px-2 text-kumo-subtle">
-                <Reveal label={copy.statement.notOnBill(selfPaying.length)}>
+                <Reveal
+                  label={
+                    selfPaying.every((m) => m.paid)
+                      ? copy.statement.alreadyPaid(selfPaying.length)
+                      : copy.statement.notOnBill(selfPaying.length)
+                  }
+                >
                   {people(selfPaying)}
                 </Reveal>
               </div>
@@ -69,7 +78,7 @@ export function StatementOverview({ data }: { data: Overview }) {
           </section>
           <RecentBills bills={data.recentBills} />
         </div>
-        <aside className="enter grid gap-10 [--i:2]">
+        <aside className="enter grid gap-10 [--i:3]">
           <section className="grid gap-1">
             <h2 className="text-kumo-subtle">{copy.overview.yourSeat}</h2>
             <p>
