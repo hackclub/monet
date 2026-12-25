@@ -1,0 +1,22 @@
+@import "@cloudflare/kumo/styles/tailwind";
+@import "tailwindcss";
+
+@source "../../node_modules/@cloudflare/kumo/dist/**/*.{js,jsx,ts,tsx}";
+
+@theme inline {
+  --font-sans: "Inter Variable", sans-serif;
+}
+
+body {
+  font-family: "Inter Variable", sans-serif;
+}
+
+:root {
+  color-scheme: light dark;
+}
+[data-mode="light"] {
+  color-scheme: light;
+}
+[data-mode="dark"] {
+  color-scheme: dark;
+}

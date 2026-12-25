@@ -1,0 +1,19 @@
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: monet
+      POSTGRES_USER: monet
+      POSTGRES_PASSWORD: local-development-only
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      # Postgres 18 images keep data in a versioned folder below this path.
+      - monet_postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U monet -d monet"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+volumes:
+  monet_postgres:

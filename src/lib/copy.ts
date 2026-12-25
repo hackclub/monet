@@ -1,0 +1,112 @@
+// Every word the interface shows lives here. This is placeholder text: a person rewrites it before launch.
+import { formatCents, formatDay, formatLongDay } from "./format";
+
+const seats = (n: number) => `${n} ${n === 1 ? "seat" : "seats"}`;
+
+export const copy = {
+  app: { name: "Monet", description: "Claude seats and bills for Hack Club HQ teams" },
+  nav: {
+    label: "Main",
+    team: "Your team",
+    organization: "Hack Club",
+    overview: "Overview",
+    members: "Team",
+    billing: "Billing",
+    mcp: "MCP servers",
+    activity: "Activity",
+  },
+  topbar: {
+    sample: "Sample data",
+    versions: "Overview version",
+    versionA: "A: Statement",
+    versionB: "B: Timeline",
+    toDark: "Switch to dark mode",
+    toLight: "Switch to light mode",
+  },
+  signIn: {
+    title: "Sign in to Monet",
+    description: "Use the Hack Club account your Claude seat belongs to.",
+    button: "Sign in with Hack Club",
+    short: "Sign in",
+    signOut: "Sign out",
+    failed: {
+      title: "Could not sign you in",
+      description: "Hack Club Auth did not finish signing you in. Try again.",
+    },
+    denied:
+      "You were not signed in. Either you canceled, or this account does not have access to Monet.",
+    notReady: "Sign-in is not set up on this server yet.",
+  },
+  role: { member: "Member", sponsor: "Sponsor", operator: "Operator", owner: "Owner" },
+  notBuilt: {
+    title: "Not built yet",
+    description: "This page only shows how the Overview could look.",
+  },
+  seat: { standard: "Standard", premium: "Premium" },
+  status: { active: "Active", queued: "Waiting for an admin" },
+  billKind: { renewal: "Renewal", upgrade: "Upgrade" },
+  billStatus: { paid: "Paid" },
+  sourceRole: { primary: "Primary", backup: "Backup", member: "One member" },
+  overview: {
+    title: "Overview",
+    addMember: "Add member",
+    you: "You",
+    themselves: "Pays for themselves",
+    team: "Team",
+    recentBills: "Recent bills",
+    yourSeat: "Your seat",
+    sources: "Funding sources",
+    today: "Today",
+    perMonth: "a month",
+    rowActions: (name: string) => `Actions for ${name}`,
+    actions: {
+      seat: "Change seat",
+      payer: "Change who pays",
+      suspend: "Suspend",
+      remove: "Remove",
+    },
+  },
+  table: {
+    member: "Member",
+    seat: "Seat",
+    status: "Status",
+    paidFrom: "Paid from",
+    monthly: "Monthly",
+    usage: "Weekly usage",
+    bill: "Bill",
+    date: "Date",
+    amount: "Amount",
+    actions: "Actions",
+  },
+  statement: {
+    due: (cents: number, day: string) => `${formatCents(cents)} is due on ${formatLongDay(day)}.`,
+    covers: (n: number, sources: number, renews: string) =>
+      `It pays for ${seats(n)} from ${sources} HCB ${sources === 1 ? "organization" : "organizations"}, so everyone stays on when Claude renews on ${formatLongDay(renews)}.`,
+    next: "Your next bill",
+    total: "Total",
+    notOnBill: "On your team, not on your bill",
+    schedule: "Before renewal",
+  },
+  timeline: {
+    title: "This billing cycle",
+    renewsIn: (days: number) => `Renews in ${days} days`,
+    stats: {
+      bill: "Next bill",
+      billNote: (n: number, day: string) => `${seats(n)}, charged ${formatDay(day)}`,
+      renews: "Renews",
+      seat: "Your seat",
+      team: "Team",
+      teamValue: (n: number) => `${n} members`,
+      teamNote: (n: number) => `${n} waiting for an admin`,
+    },
+  },
+  steps: {
+    created: { name: "Bill sent", note: "You get one Slack message with the total" },
+    primary: { name: "First charge", note: "Taken from your primary source" },
+    retry: { name: "Second try", note: "Only if the first charge failed" },
+    backup: { name: "Backup charged", note: "Only if your primary source failed" },
+    notice: { name: "Final notice", note: "Only if the bill is still unpaid" },
+    suspend: { name: "Seats at risk", note: "Unpaid seats go to an admin" },
+    renewal: { name: "Renewal", note: "Unpaid seats are suspended" },
+  },
+};

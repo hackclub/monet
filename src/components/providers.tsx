@@ -1,0 +1,24 @@
+"use client";
+import { Toasty } from "@cloudflare/kumo";
+import { LinkProvider, type LinkComponentProps } from "@cloudflare/kumo/utils";
+import NextLink from "next/link";
+import { forwardRef } from "react";
+
+import { TRPCReactProvider } from "~/trpc/react";
+
+const AppLink = forwardRef<HTMLAnchorElement, LinkComponentProps>(function AppLink(
+  { href, to, ...props },
+  ref,
+) {
+  return <NextLink href={href ?? to ?? ""} ref={ref} {...props} />;
+});
+
+export function Providers({ children }: { children: React.ReactNode }) {
+  return (
+    <TRPCReactProvider>
+      <LinkProvider component={AppLink}>
+        <Toasty>{children}</Toasty>
+      </LinkProvider>
+    </TRPCReactProvider>
+  );
+}
