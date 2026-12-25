@@ -10,11 +10,10 @@ Built with the T3 Stack: Next.js, tRPC, Drizzle, Tailwind and better-auth, with 
 bun install
 cp .env.example .env.local    # then fill in BETTER_AUTH_SECRET
 docker compose up -d --wait
-bun --env-file=.env.local run db:migrate
 bun dev
 ```
 
-Open http://localhost:3000. From another machine, tunnel first: `ssh -L 3000:127.0.0.1:3000 <host>`.
+Open http://localhost:3000. The database is brought up to date when the server starts. From another machine, tunnel first: `ssh -L 3000:127.0.0.1:3000 <host>`.
 
 ## Sign-in
 
@@ -32,3 +31,12 @@ Put its ID and secret in `.env.local`. Roles come from the entitlements `claude-
 Until those exist, set `TEMPORARY_ROLES` to a list such as `ident!abc=sponsor,ident!def=owner`. The IDs are in the "HCA ID" column of a directory group's CSV export. Never commit that file or the list. Everyone else who signs in is a member.
 
 Roles are read again at each sign-in, and sessions last a day.
+
+## Deploy
+
+See [docs/DEPLOY.md](docs/DEPLOY.md). To try the production image here:
+
+```sh
+docker build -t monet .
+bun run smoke monet    # starts it against an empty database, checks it, then cleans up
+```
