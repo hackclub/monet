@@ -92,7 +92,7 @@ export function Shell({ name, role, children }: Props) {
                 <Breadcrumbs.Current>{title}</Breadcrumbs.Current>
               </Breadcrumbs>
             </div>
-            <Badge variant="warning">{copy.topbar.sample}</Badge>
+            <Badge variant="warning">{copy.topbar.dryRun}</Badge>
           </div>
           <div className="flex items-center gap-2">
             <ThemeToggle />

@@ -1,96 +1,145 @@
 "use client";
-import { Button, LayerCard } from "@cloudflare/kumo";
-import { PlusIcon } from "@phosphor-icons/react";
+import { Empty, LayerCard } from "@cloudflare/kumo";
 
+import { AddMember } from "~/components/add-member";
 import { GlideList } from "~/components/glide-list";
+import { Page, PageHeader, RowText } from "~/components/page";
 import { Reveal } from "~/components/reveal";
-import { useNotBuilt } from "~/components/use-not-built";
+import { SeatDetail, SeatPayment } from "~/components/seat-row";
 import { copy } from "~/lib/copy";
 import { formatCents } from "~/lib/format";
-import { SEAT_CENTS } from "~/lib/seats";
 import { buildStatement } from "~/lib/statement";
-import type { Member, Overview } from "~/server/sample/overview";
-import { MemberRow, RecentBills, Schedule, WaitingForPayment } from "./parts";
+import type { OverviewData } from "~/server/views/pages";
+import type { SeatView } from "~/server/views/seats";
+import { RecentBills, Schedule, WaitingForPayment, YourSeat } from "./parts";
 
 /** Longer teams start folded, so the total is always in view. */
 const OPEN_UP_TO = 5;
 
 /** One sentence says what is due. Everything under it is the detail, opened when wanted. */
-export function StatementOverview({ data }: { data: Overview }) {
-  const notBuilt = useNotBuilt();
-  const { groups, waiting, selfPaying, seats, cents } = buildStatement(data);
-  const { cycle, viewer } = data;
-  const people = (members: Member[]) => (
-    <GlideList items={members} itemKey={(m) => m.id}>
-      {(m) => <MemberRow member={m} you={m.id === viewer.id} />}
+export function StatementOverview({ data }: { data: OverviewData }) {
+  const { cycle, viewer, prices, today } = data;
+  const s = buildStatement(data);
+  const add = viewer.sponsor && <AddMember prices={prices} />;
+  if (data.seats.length === 0 && data.recentBills.length === 0)
+    return (
+      <Empty
+        className="enter"
+        title={copy.overview.noSeat.title}
+        description={viewer.sponsor ? copy.overview.noSeat.sponsor : copy.overview.noSeat.member}
+        contents={add}
+      />
+    );
+
+  const people = (seats: SeatView[]) => (
+    <GlideList items={seats} itemKey={(seat) => seat.id}>
+      {(seat) => (
+        <>
+          <RowText
+            title={
+              <>
+                {seat.name}
+                {seat.personId === viewer.personId && (
+                  <span className="text-kumo-subtle"> ({copy.overview.you})</span>
+                )}
+              </>
+            }
+          >
+            <SeatDetail seat={seat} renewsOn={cycle.renewsOn} />
+          </RowText>
+          <SeatPayment seat={seat} />
+        </>
+      )}
     </GlideList>
   );
+
+  const late = s.cents > 0 && today > s.chargesOn;
+  const covered = s.groups.length === 0 && s.own?.seat && s.own.payer.id !== viewer.personId;
+  const title = late
+    ? copy.statement.late(s.cents)
+    : s.cents > 0
+      ? copy.statement.due(s.cents, s.chargesOn)
+      : covered
+        ? copy.statement.covered(copy.seat[s.own!.seat!], s.own!.payer.name)
+        : copy.statement.nothing;
+  const detail = late
+    ? copy.statement.lateDetail(s.suspendedOn)
+    : s.cents > 0
+      ? copy.statement.covers(s.seats, s.sources, cycle.renewsOn)
+      : copy.statement.renews(cycle.renewsOn);
+  // The same rule as the permission table: whoever pays decides, and anyone else asks.
+  const asks =
+    s.own !== null &&
+    s.own.payer.id !== viewer.personId &&
+    !(viewer.sponsor && s.own.team.sponsorId === viewer.personId);
+  const hasBills = s.groups.length > 0 || s.selfPaying.length > 0 || data.recentBills.length > 0;
+  const side = (
+    <>
+      {s.own && <YourSeat seat={s.own} prices={prices} asks={asks} />}
+      <Schedule cycle={cycle} today={today} />
+    </>
+  );
+  // Someone whose sponsor pays has no bills, so what is usually beside them is the page.
+  if (!hasBills)
+    return (
+      <Page>
+        <PageHeader title={title} detail={detail} action={add} />
+        <div className="enter grid max-w-2xl items-start gap-12 sm:grid-cols-2 [--i:1]">{side}</div>
+      </Page>
+    );
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-12">
-      <header className="enter flex flex-wrap items-start justify-between gap-x-8 gap-y-6">
-        <div className="grid gap-2">
-          <h1 className="text-3xl font-semibold tracking-tight text-balance">
-            {copy.statement.due(cents, cycle.chargesOn)}
-          </h1>
-          <p className="text-kumo-subtle">
-            {copy.statement.covers(seats, groups.length, cycle.renewsOn)}
-          </p>
-        </div>
-        <Button variant="primary" icon={PlusIcon} onClick={notBuilt}>
-          {copy.overview.addMember}
-        </Button>
-      </header>
-      {waiting.length > 0 && (
-        <WaitingForPayment members={waiting} cycle={cycle} today={data.today} />
-      )}
+    <Page>
+      <PageHeader title={title} detail={detail} action={add} />
+      {s.waiting.length > 0 && <WaitingForPayment seats={s.waiting} today={today} />}
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-12 lg:grid-cols-[minmax(0,1fr)_15rem] lg:gap-16">
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-12">
-          <section aria-label={copy.statement.next} className="enter [--i:2]">
-            <LayerCard className="p-2">
-              {groups.map(({ source, members, cents: subtotal }) => (
-                <Reveal
-                  key={source.id}
-                  defaultOpen={members.length <= OPEN_UP_TO}
-                  label={<span className="font-medium">{source.name}</span>}
-                  aside={<span className="font-medium tabular-nums">{formatCents(subtotal)}</span>}
-                >
-                  <div className="pb-4">{people(members)}</div>
-                </Reveal>
-              ))}
-              <div className="mx-4 flex items-baseline justify-between border-t border-kumo-line py-5">
-                <span className="font-medium">{copy.statement.total}</span>
-                <span className="text-xl font-semibold tabular-nums">{formatCents(cents)}</span>
-              </div>
-            </LayerCard>
-            {selfPaying.length > 0 && (
-              <div className="mt-2 px-2 text-kumo-subtle">
-                <Reveal
-                  label={
-                    selfPaying.every((m) => m.paid)
-                      ? copy.statement.alreadyPaid(selfPaying.length)
-                      : copy.statement.notOnBill(selfPaying.length)
-                  }
-                >
-                  {people(selfPaying)}
-                </Reveal>
-              </div>
-            )}
-          </section>
+          {(s.groups.length > 0 || s.selfPaying.length > 0) && (
+            <section aria-label={copy.statement.next} className="enter [--i:2]">
+              {s.groups.length > 0 && (
+                <LayerCard className="p-2">
+                  {s.groups.map((group) => (
+                    <Reveal
+                      key={group.id}
+                      defaultOpen={group.members.length <= OPEN_UP_TO}
+                      label={
+                        <span className="font-medium">
+                          {group.label ?? copy.statement.noSource}
+                        </span>
+                      }
+                      aside={
+                        <span className="font-medium tabular-nums">{formatCents(group.cents)}</span>
+                      }
+                    >
+                      <div className="pb-4">{people(group.members)}</div>
+                    </Reveal>
+                  ))}
+                  <div className="mx-4 flex items-baseline justify-between border-t border-kumo-line py-5">
+                    <span className="font-medium">{copy.statement.total}</span>
+                    <span className="text-xl font-semibold tabular-nums">
+                      {formatCents(s.cents)}
+                    </span>
+                  </div>
+                </LayerCard>
+              )}
+              {s.selfPaying.length > 0 && (
+                <div className="mt-2 px-2 text-kumo-subtle">
+                  <Reveal
+                    label={
+                      s.collecting
+                        ? copy.statement.alreadyPaid(s.selfPaying.length)
+                        : copy.statement.notOnBill(s.selfPaying.length)
+                    }
+                  >
+                    {people(s.selfPaying)}
+                  </Reveal>
+                </div>
+              )}
+            </section>
+          )}
           <RecentBills bills={data.recentBills} />
         </div>
-        <aside className="enter grid gap-10 [--i:3]">
-          <section className="grid gap-1">
-            <h2 className="text-kumo-subtle">{copy.overview.yourSeat}</h2>
-            <p>
-              <span className="font-medium">{copy.seat[viewer.seat]}</span>
-              <span className="text-kumo-subtle">
-                , {formatCents(SEAT_CENTS[viewer.seat])} {copy.overview.perMonth}
-              </span>
-            </p>
-          </section>
-          <Schedule cycle={cycle} today={data.today} />
-        </aside>
+        <aside className="enter grid gap-10 [--i:3]">{side}</aside>
       </div>
-    </div>
+    </Page>
   );
 }

@@ -3,6 +3,7 @@ import { and, eq, inArray, ne, notInArray, sql } from "drizzle-orm";
 import { proratedCents } from "~/lib/billing/prices";
 import { SEAT_LIMIT, type Seat } from "~/lib/seats";
 import { authorize } from "~/server/api/trpc";
+import type { Db } from "~/server/db";
 import {
   bills,
   claudeAccounts,
@@ -36,20 +37,24 @@ const HOLDS_SEAT = ["queued", "invited", "active"] as const;
 const holdsSeat = (account: Account) => (HOLDS_SEAT as readonly string[]).includes(account.status);
 
 /**
- * Refuses the 151st seat. One caller at a time, so two people cannot both take the last one.
- * Someone being suspended or removed still counts until an admin has done it in Claude.
+ * Seats that are used or promised. Someone being suspended or removed still counts until an admin
+ * has done it in Claude.
  */
-async function claimSeat(tx: Tx) {
-  await tx.execute(sql`select pg_advisory_xact_lock(${SEATS_LOCK})`);
+export function countTakenSeats(tx: Tx | Db) {
   const leaving = tx
     .select({ id: seatTasks.accountId })
     .from(seatTasks)
     .where(and(eq(seatTasks.status, "open"), inArray(seatTasks.action, ["suspend", "remove"])));
-  const taken = await tx.$count(
+  return tx.$count(
     claudeAccounts,
     sql`${inArray(claudeAccounts.status, ["awaiting_payment", ...HOLDS_SEAT])} or ${inArray(claudeAccounts.id, leaving)}`,
   );
-  if (taken >= SEAT_LIMIT) refuse("noFreeSeats");
+}
+
+/** Refuses the 151st seat. One caller at a time, so two people cannot both take the last one. */
+async function claimSeat(tx: Tx) {
+  await tx.execute(sql`select pg_advisory_xact_lock(${SEATS_LOCK})`);
+  if ((await countTakenSeats(tx)) >= SEAT_LIMIT) refuse("noFreeSeats");
 }
 
 async function openTask(tx: Tx, accountId: string) {
@@ -317,7 +322,7 @@ export function answerSeatRequest(
       after: { seat: request.seat },
     });
     if (input.accept) await applySeat(scope, found, request.seat);
-    return { status };
+    return { status } as const;
   });
 }
 

@@ -13,7 +13,7 @@ docker compose up -d --wait
 bun dev
 ```
 
-Open http://localhost:3000. The database is brought up to date when the server starts. From another machine, tunnel first: `ssh -L 3000:127.0.0.1:3000 <host>`.
+Open http://localhost:3000. To fill an empty local database with invented teams, run `bun run db:seed`. The database is brought up to date when the server starts. From another machine, tunnel first: `ssh -L 3000:127.0.0.1:3000 <host>`.
 
 ## Sign-in
 
