@@ -8,7 +8,7 @@ import { SEAT_CENTS } from "~/lib/seats";
 import type { Member, Overview } from "~/server/sample/overview";
 import { MemberName, PageTitle, RecentBillsTable, RowActions, SeatStatus } from "./parts";
 
-/** Version A. The page reads like a bill: one sentence, then the lines that add up to it. */
+/** The page reads like a bill: one sentence, then the lines that add up to it. */
 export function StatementOverview({ data }: { data: Overview }) {
   const { groups, selfPaying, seats, cents } = buildStatement(data);
   const { cycle, viewer } = data;

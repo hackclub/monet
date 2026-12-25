@@ -1,6 +1,6 @@
 # Monet
 
-One place for Hack Club HQ sponsors to manage their team's Claude seats and pay for them from HCB. The brief is in [docs/SCOPE.md](docs/SCOPE.md).
+One place for Hack Club HQ sponsors to manage their team's Claude seats and pay for them from HCB. Choices made along the way are in [docs/DECISIONS.md](docs/DECISIONS.md).
 
 Built with the T3 Stack: Next.js, tRPC, Drizzle, Tailwind and better-auth, with Cloudflare's Kumo components.
 
@@ -28,5 +28,7 @@ Put its ID and secret in `.env.local`. Roles come from the entitlements `claude-
 1. Mark the app HQ official and give it the `groups` scope.
 2. File an infra ticket under "Hack Club Auth (internal)" asking for the three entitlements and who belongs in each.
 3. Add them on the app's Groups & Access tab, keeping the default claim names.
+
+Until those exist, set `TEMPORARY_ROLES` to a list such as `ident!abc=sponsor,ident!def=owner`. The IDs are in the "HCA ID" column of a directory group's CSV export. Never commit that file or the list. Everyone else who signs in is a member.
 
 Roles are read again at each sign-in, and sessions last a day.

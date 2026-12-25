@@ -1,3 +1,4 @@
+import { parseTemporaryRoles } from "~/lib/roles";
 import { isolationProblems } from "~/server/isolation";
 import { installOutboundGuard } from "~/server/outbound";
 
@@ -6,9 +7,10 @@ export async function start() {
   const problems = isolationProblems(process.env);
   if (problems.length === 0) {
     try {
-      await import("~/env");
+      const { env } = await import("~/env");
+      parseTemporaryRoles(env.TEMPORARY_ROLES);
     } catch {
-      // The env package has already printed which variables are wrong.
+      // The env package has already printed which variables are wrong. Values are never printed.
       problems.push("Environment variables are missing or invalid. See .env.example");
     }
   }

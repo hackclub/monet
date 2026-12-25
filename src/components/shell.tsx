@@ -1,34 +1,48 @@
 "use client";
-import { Badge, Breadcrumbs, Sidebar, Tabs } from "@cloudflare/kumo";
+import { Badge, Breadcrumbs, Sidebar } from "@cloudflare/kumo";
 import {
   ClockCounterClockwiseIcon,
   CreditCardIcon,
+  GaugeIcon,
   HouseIcon,
+  IdentificationCardIcon,
   PlugsConnectedIcon,
+  PlugsIcon,
+  TrayIcon,
   UsersIcon,
 } from "@phosphor-icons/react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 
-import { AccountMenu, type Account } from "~/components/account-menu";
+import { AccountMenu } from "~/components/account-menu";
 import { Mark } from "~/components/mark";
 import { ThemeToggle } from "~/components/theme-toggle";
-import { useNotBuilt } from "~/components/use-not-built";
 import { copy } from "~/lib/copy";
+import { PAGES, type PageName } from "~/lib/pages";
+import { atLeast, type Role } from "~/lib/roles";
 
-const versions = [
-  { value: "/overview/statement", label: copy.topbar.versionA },
-  { value: "/overview/timeline", label: copy.topbar.versionB },
-];
+const ICONS = {
+  overview: HouseIcon,
+  team: UsersIcon,
+  billing: CreditCardIcon,
+  mcpServers: PlugsConnectedIcon,
+  activity: ClockCounterClockwiseIcon,
+  adminOverview: GaugeIcon,
+  queue: TrayIcon,
+  members: IdentificationCardIcon,
+  mcpRequests: PlugsIcon,
+} satisfies Record<PageName, unknown>;
 
-type Props = { viewerName: string; account: Account | null; children: React.ReactNode };
+type Props = { name: string; role: Role; children: React.ReactNode };
 
-export function Shell({ viewerName, account, children }: Props) {
+export function Shell({ name, role, children }: Props) {
   const path = usePathname();
-  const router = useRouter();
-  const notBuilt = useNotBuilt();
+  // This only decides which links to show. Each page checks access itself.
+  const pages = Object.entries(PAGES).filter(([, page]) => atLeast(role, page.minimum));
+  const current = pages.find(([href]) => href === path)?.[1];
   return (
     <Sidebar.Provider defaultOpen>
-      <Sidebar aria-label={copy.nav.label}>
+      {/* Kumo sizes this to its links, so pin it to the window. */}
+      <Sidebar aria-label={copy.nav.label} className="md:sticky md:top-0 md:h-svh">
         <Sidebar.Header>
           <div className="flex w-full min-w-0 items-center gap-2 px-3 group-data-[state=collapsed]/sidebar:px-2">
             <Mark className="size-4 shrink-0 text-kumo-link" />
@@ -36,31 +50,28 @@ export function Shell({ viewerName, account, children }: Props) {
           </div>
         </Sidebar.Header>
         <Sidebar.Content>
-          <Sidebar.Group>
-            <Sidebar.GroupLabel>{copy.nav.team}</Sidebar.GroupLabel>
-            <Sidebar.Menu>
-              <Sidebar.MenuButton icon={HouseIcon} href={path} active>
-                {copy.nav.overview}
-              </Sidebar.MenuButton>
-              <Sidebar.MenuButton icon={UsersIcon} onClick={notBuilt}>
-                {copy.nav.members}
-              </Sidebar.MenuButton>
-              <Sidebar.MenuButton icon={CreditCardIcon} onClick={notBuilt}>
-                {copy.nav.billing}
-              </Sidebar.MenuButton>
-            </Sidebar.Menu>
-          </Sidebar.Group>
-          <Sidebar.Group>
-            <Sidebar.GroupLabel>{copy.nav.organization}</Sidebar.GroupLabel>
-            <Sidebar.Menu>
-              <Sidebar.MenuButton icon={PlugsConnectedIcon} onClick={notBuilt}>
-                {copy.nav.mcp}
-              </Sidebar.MenuButton>
-              <Sidebar.MenuButton icon={ClockCounterClockwiseIcon} onClick={notBuilt}>
-                {copy.nav.activity}
-              </Sidebar.MenuButton>
-            </Sidebar.Menu>
-          </Sidebar.Group>
+          {(["team", "organization", "admin"] as const).map((group) => {
+            const links = pages.filter(([, page]) => page.group === group);
+            return (
+              links.length > 0 && (
+                <Sidebar.Group key={group}>
+                  <Sidebar.GroupLabel>{copy.nav[group]}</Sidebar.GroupLabel>
+                  <Sidebar.Menu>
+                    {links.map(([href, page]) => (
+                      <Sidebar.MenuButton
+                        key={href}
+                        icon={ICONS[page.name]}
+                        href={href}
+                        active={href === path}
+                      >
+                        {copy.pages[page.name].title}
+                      </Sidebar.MenuButton>
+                    ))}
+                  </Sidebar.Menu>
+                </Sidebar.Group>
+              )
+            );
+          })}
         </Sidebar.Content>
         <Sidebar.Footer>
           <Sidebar.Trigger />
@@ -73,23 +84,17 @@ export function Shell({ viewerName, account, children }: Props) {
               <Sidebar.Trigger />
             </span>
             <Breadcrumbs>
-              <Breadcrumbs.Link href="/">{viewerName}</Breadcrumbs.Link>
+              <Breadcrumbs.Link href="/">{copy.app.name}</Breadcrumbs.Link>
               <Breadcrumbs.Separator />
-              <Breadcrumbs.Current>{copy.nav.overview}</Breadcrumbs.Current>
+              <Breadcrumbs.Current>
+                {current ? copy.pages[current.name].title : copy.notFound.title}
+              </Breadcrumbs.Current>
             </Breadcrumbs>
             <Badge variant="warning">{copy.topbar.sample}</Badge>
           </div>
           <div className="flex items-center gap-2">
-            {/* Only here while a version is being chosen. */}
-            <Tabs
-              aria-label={copy.topbar.versions}
-              size="sm"
-              tabs={versions}
-              value={path}
-              onValueChange={(href) => router.push(href)}
-            />
             <ThemeToggle />
-            <AccountMenu account={account} />
+            <AccountMenu name={name} role={role} />
           </div>
         </header>
         <main className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-10">{children}</main>

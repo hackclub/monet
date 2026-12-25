@@ -66,6 +66,7 @@ beforeAll(async () => {
     secret: "test-secret-that-is-long-enough-1234",
     clientId: "client",
     clientSecret: "secret",
+    temporaryRoles: new Map([["ident!kit", "operator"]]),
     issuer: `http://127.0.0.1:${server.port}`,
   });
 });
@@ -170,6 +171,11 @@ test("a signed-in person cannot change their own role", async () => {
   expect(response.ok).toBe(false);
   const session = await auth.api.getSession({ headers: new Headers({ cookie }) });
   expect(session?.user.role).toBe("member");
+});
+
+test("the temporary list gives a role to someone with no entitlements", async () => {
+  const { session } = await signIn({ sub: "ident!kit", email: "kit@example.com", name: "Kit" });
+  expect(session?.user.role).toBe("operator");
 });
 
 test("someone Hack Club Auth turns away gets no session and lands on the sign-in page", async () => {

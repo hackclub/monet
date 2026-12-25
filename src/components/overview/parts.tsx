@@ -11,7 +11,7 @@ export function PageTitle() {
   const notBuilt = useNotBuilt();
   return (
     <div className="flex flex-wrap items-center justify-between gap-4">
-      <h1 className="text-2xl font-semibold">{copy.overview.title}</h1>
+      <h1 className="text-2xl font-semibold">{copy.pages.overview.title}</h1>
       <Button variant="primary" icon={PlusIcon} onClick={notBuilt}>
         {copy.overview.addMember}
       </Button>

@@ -3,7 +3,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { genericOAuth } from "better-auth/plugins";
 import { decodeJwt } from "jose";
 
-import { roleFromGroups } from "~/lib/roles";
+import { resolveRole, type Role } from "~/lib/roles";
 import type { db as Database } from "~/server/db";
 import * as schema from "~/server/db/schema";
 
@@ -17,13 +17,15 @@ type Options = {
   secret: string;
   clientId: string | undefined;
   clientSecret: string | undefined;
+  temporaryRoles?: Map<string, Role>;
   /** Only tests change this, to point at a local fake. */
   issuer?: string;
 };
 
 /** Hack Club Auth is the only way to sign in. */
 export function createAuth(options: Options) {
-  const { db, baseURL, secret, clientId, clientSecret, issuer = HACKCLUB_ISSUER } = options;
+  const { db, baseURL, secret, clientId, clientSecret, temporaryRoles = new Map() } = options;
+  const issuer = options.issuer ?? HACKCLUB_ISSUER;
   return betterAuth({
     baseURL,
     secret,
@@ -58,7 +60,7 @@ export function createAuth(options: Options) {
             const claims = decodeJwt(account.idToken);
             await internalAdapter.updateUser(session.userId, {
               slackId: typeof claims.slack_id === "string" ? claims.slack_id : null,
-              role: roleFromGroups(claims.groups),
+              role: resolveRole(account.accountId, claims.groups, temporaryRoles),
             });
             // Monet never calls Hack Club Auth again, so it keeps none of the tokens.
             await internalAdapter.updateAccount(account.id, {

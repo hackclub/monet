@@ -1,6 +1,7 @@
-import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
+import { createTRPCRouter, signedInProcedure } from "~/server/api/trpc";
 import { sampleOverview } from "~/server/sample/overview";
 
 export const overviewRouter = createTRPCRouter({
-  get: publicProcedure.query(() => sampleOverview),
+  // Everyone sees the same invented team until build step 5 adds real records.
+  get: signedInProcedure.query(() => sampleOverview),
 });

@@ -56,6 +56,8 @@ Short labels that say what happens to you.
 
 ## The two versions
 
+Barnav picked A, the Statement, on 25 December 2026.
+
 |               | A: Statement                                | B: Timeline                              |
 | ------------- | ------------------------------------------- | ---------------------------------------- |
 | Opens with    | One sentence: what is due and when          | Four figures and the billing cycle       |

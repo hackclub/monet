@@ -2,7 +2,7 @@
 
 # Monet
 
-Monet manages Claude seats for Hack Club HQ teams. The whole brief is [docs/SCOPE.md](docs/SCOPE.md). Read it before you start, and read [docs/DECISIONS.md](docs/DECISIONS.md) for what changed since.
+Monet manages Claude seats for Hack Club HQ teams. The whole brief is `docs/SCOPE.md`. This repo is public and the brief describes internal systems, so git ignores that file: never commit it or quote those parts. If it is missing, ask Barnav for the "Monet scope" doc. Read it before you start, and read [docs/DECISIONS.md](docs/DECISIONS.md) for what changed since.
 
 ## Isolation rules
 

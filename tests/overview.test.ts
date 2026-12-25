@@ -5,7 +5,9 @@ import { daysBetween, formatCents, formatDay } from "../src/lib/format";
 import { buildStatement } from "../src/lib/statement";
 import { createCaller } from "../src/server/api/root";
 
-const data = await createCaller({ headers: new Headers() }).overview.get();
+const data = await createCaller({
+  viewer: { id: "robin", name: "Robin Vale", role: "sponsor" },
+}).overview.get();
 
 test("the statement groups seats by source and leaves out people who pay for themselves", () => {
   const s = buildStatement(data);

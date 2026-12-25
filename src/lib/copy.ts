@@ -1,33 +1,40 @@
 // Every word the interface shows lives here. This is placeholder text: a person rewrites it before launch.
-import { formatCents, formatDay, formatLongDay } from "./format";
+import { formatCents, formatLongDay } from "./format";
+import type { PageName } from "./pages";
 
 const seats = (n: number) => `${n} ${n === 1 ? "seat" : "seats"}`;
 
 export const copy = {
   app: { name: "Monet", description: "Claude seats and bills for Hack Club HQ teams" },
-  nav: {
-    label: "Main",
-    team: "Your team",
-    organization: "Hack Club",
-    overview: "Overview",
-    members: "Team",
-    billing: "Billing",
-    mcp: "MCP servers",
-    activity: "Activity",
-  },
+  nav: { label: "Main", team: "Your team", organization: "Hack Club", admin: "Admin" },
+  pages: {
+    overview: { title: "Overview" },
+    team: { title: "Team", empty: "The people whose Claude seats you look after." },
+    billing: { title: "Billing", empty: "Your bills, and the HCB organizations that pay them." },
+    mcpServers: { title: "MCP servers", empty: "The servers everyone at Hack Club HQ can use." },
+    activity: { title: "Activity", empty: "What was sent or changed, and who did it." },
+    adminOverview: {
+      title: "Admin overview",
+      empty: "Seats, money and problems across every team.",
+    },
+    queue: { title: "Queue", empty: "Seat changes waiting for an admin." },
+    members: { title: "Members", empty: "Everyone with a seat, across every team." },
+    mcpRequests: { title: "MCP requests", empty: "Servers people want for everyone." },
+  } satisfies Record<PageName, { title: string; empty?: string }>,
   topbar: {
     sample: "Sample data",
-    versions: "Overview version",
-    versionA: "A: Statement",
-    versionB: "B: Timeline",
     toDark: "Switch to dark mode",
     toLight: "Switch to light mode",
+  },
+  notFound: {
+    title: "Page not found",
+    description: "It does not exist, or your account cannot open it.",
+    back: "Back to overview",
   },
   signIn: {
     title: "Sign in to Monet",
     description: "Use the Hack Club account your Claude seat belongs to.",
     button: "Sign in with Hack Club",
-    short: "Sign in",
     signOut: "Sign out",
     failed: {
       title: "Could not sign you in",
@@ -40,7 +47,7 @@ export const copy = {
   role: { member: "Member", sponsor: "Sponsor", operator: "Operator", owner: "Owner" },
   notBuilt: {
     title: "Not built yet",
-    description: "This page only shows how the Overview could look.",
+    description: "Monet is still being made. This part comes in a later step.",
   },
   seat: { standard: "Standard", premium: "Premium" },
   status: { active: "Active", queued: "Waiting for an admin" },
@@ -48,15 +55,10 @@ export const copy = {
   billStatus: { paid: "Paid" },
   sourceRole: { primary: "Primary", backup: "Backup", member: "One member" },
   overview: {
-    title: "Overview",
     addMember: "Add member",
     you: "You",
-    themselves: "Pays for themselves",
-    team: "Team",
     recentBills: "Recent bills",
     yourSeat: "Your seat",
-    sources: "Funding sources",
-    today: "Today",
     perMonth: "a month",
     rowActions: (name: string) => `Actions for ${name}`,
     actions: {
@@ -67,16 +69,10 @@ export const copy = {
     },
   },
   table: {
-    member: "Member",
-    seat: "Seat",
     status: "Status",
-    paidFrom: "Paid from",
-    monthly: "Monthly",
-    usage: "Weekly usage",
     bill: "Bill",
     date: "Date",
     amount: "Amount",
-    actions: "Actions",
   },
   statement: {
     due: (cents: number, day: string) => `${formatCents(cents)} is due on ${formatLongDay(day)}.`,
@@ -86,19 +82,6 @@ export const copy = {
     total: "Total",
     notOnBill: "On your team, not on your bill",
     schedule: "Before renewal",
-  },
-  timeline: {
-    title: "This billing cycle",
-    renewsIn: (days: number) => `Renews in ${days} days`,
-    stats: {
-      bill: "Next bill",
-      billNote: (n: number, day: string) => `${seats(n)}, charged ${formatDay(day)}`,
-      renews: "Renews",
-      seat: "Your seat",
-      team: "Team",
-      teamValue: (n: number) => `${n} members`,
-      teamNote: (n: number) => `${n} waiting for an admin`,
-    },
   },
   steps: {
     created: { name: "Bill sent", note: "You get one Slack message with the total" },

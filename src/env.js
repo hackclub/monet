@@ -12,6 +12,7 @@ export const env = createEnv({
     BETTER_AUTH_SECRET: z.string().min(32),
     HACKCLUB_CLIENT_ID: requiredInProduction,
     HACKCLUB_CLIENT_SECRET: requiredInProduction,
+    TEMPORARY_ROLES: z.string().optional(),
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   },
   client: {},

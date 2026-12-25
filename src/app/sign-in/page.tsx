@@ -3,10 +3,10 @@ import { redirect } from "next/navigation";
 import { Mark } from "~/components/mark";
 import { SignInButton } from "~/components/sign-in-button";
 import { copy } from "~/lib/copy";
-import { getSession, signInReady } from "~/server/auth";
+import { getViewer, signInReady } from "~/server/auth";
 
 export default async function SignIn({ searchParams }: PageProps<"/sign-in">) {
-  if (await getSession()) redirect("/");
+  if (await getViewer()) redirect("/");
   const { error } = await searchParams;
   return (
     <main className="grid min-h-svh place-items-center px-4">

@@ -1,14 +1,13 @@
-import { Shell } from "~/components/shell";
-import type { Role } from "~/lib/roles";
-import { getSession } from "~/server/auth";
-import { api } from "~/trpc/server";
+import { redirect } from "next/navigation";
 
-// The overview pages are open without signing in because they only hold sample data.
+import { Shell } from "~/components/shell";
+import { getViewer } from "~/server/auth";
+
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const [{ viewer }, session] = await Promise.all([api.overview.get(), getSession()]);
-  const account = session && { name: session.user.name, role: session.user.role as Role };
+  const viewer = await getViewer();
+  if (!viewer) redirect("/sign-in");
   return (
-    <Shell viewerName={viewer.name} account={account}>
+    <Shell name={viewer.name} role={viewer.role}>
       {children}
     </Shell>
   );

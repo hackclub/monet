@@ -1,6 +1,5 @@
 import { expect, mock, test } from "bun:test";
 
-import { roleFromGroups } from "../src/lib/roles";
 import { isolationProblems } from "../src/server/isolation";
 import { createGuardedFetch } from "../src/server/outbound";
 
@@ -60,12 +59,4 @@ test("localhost and Hack Club Auth are allowed, and redirects are not followed",
   expect(real).toHaveBeenCalledTimes(3);
   for (const call of real.mock.calls as unknown as [string, RequestInit][])
     expect(call[1].redirect).toBe("error");
-});
-
-test("the highest entitlement decides the role, and anything unexpected is a member", () => {
-  expect(roleFromGroups(["claude-sponsor", "claude-owner"])).toBe("owner");
-  expect(roleFromGroups(["claude-operator"])).toBe("operator");
-  expect(roleFromGroups(["claude-sponsor"])).toBe("sponsor");
-  for (const g of [undefined, null, [], ["other"], "claude-owner"])
-    expect(roleFromGroups(g)).toBe("member");
 });
