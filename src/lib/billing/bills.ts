@@ -1,5 +1,6 @@
 import { SEAT_CENTS, type Seat } from "~/lib/seats";
 import type { Prices } from "./prices";
+import { refundedCents, type Refund } from "./refunds";
 
 export type AccountStatus =
   | "requested"
@@ -63,21 +64,28 @@ export type RenewalChanges = {
 /**
  * Compares one cycle's renewal bills with who has a seat now, and lists what to change.
  * It is safe to run every day: once the changes are made, it finds nothing more to do.
- * Money that is paid or on its way is never touched, and no refund is worked out.
+ * Money that is paid or on its way is never touched. Giving some back is planRefunds.
  */
 export function planRenewalBills(
   accounts: Account[],
   cycleBills: Bill[],
+  refunds: Refund[] = [],
   prices: Prices = SEAT_CENTS,
 ): RenewalChanges {
   const changes: RenewalChanges = { create: [], amend: [], cancel: [] };
   const byId = new Map(accounts.map((account) => [account.id, account]));
   const renewals = cycleBills.filter((b) => b.kind === "renewal" && b.status !== "canceled");
 
+  // A refund that is still waiting is canceled instead, so it does not count as gone.
+  const gone = refunds.filter((r) => r.status !== "waiting");
+  const sentBack = (billId: string) => refundedCents(billId, gone);
+
   for (const account of accounts) {
     const seat = seatAtRenewal(account);
     const mine = renewals.filter((b) => b.accountId === account.id);
-    const settled = mine.filter((b) => b.status !== "open").reduce((sum, b) => sum + b.cents, 0);
+    const settled = mine
+      .filter((b) => b.status !== "open")
+      .reduce((sum, b) => sum + b.cents - sentBack(b.id), 0);
     // After an upgrade, someone who already paid for Standard owes only the difference.
     const owed = seat ? prices[seat] - settled : 0;
     const [open, ...extra] = mine.filter((b) => b.status === "open");

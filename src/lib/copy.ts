@@ -98,7 +98,7 @@ export const copy = {
     backup: { name: "Backup charged", note: "Only if your primary source failed" },
     notice: { name: "Final notice", note: "Only if the bill is still unpaid" },
     grace: {
-      name: "Grace week starts",
+      name: "Grace period starts",
       note: "Pay before renewal to keep your seats. After that they are suspended",
     },
     renewal: { name: "Renewal", note: "" },

@@ -40,6 +40,7 @@ const TABLE: [Action, Target, Decision, Decision, Decision, Decision][] = [
   ["requestOrgMcp", {}, "allow", "allow", "allow", "allow"],
   ["workQueue", {}, "deny", "deny", "allow", "allow"],
   ["importCsv", {}, "deny", "deny", "allow", "allow"],
+  ["approveRefund", {}, "deny", "deny", "allow", "allow"],
   ["approveOrgMcp", {}, "deny", "deny", "deny", "allow"],
   ["changePolicy", {}, "deny", "deny", "deny", "allow"],
   ["assignOperators", {}, "deny", "deny", "deny", "allow"],

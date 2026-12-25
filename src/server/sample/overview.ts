@@ -73,7 +73,7 @@ const renewsOn = "2027-01-26";
 const schedule = scheduleFor(renewsOn);
 
 export const sampleOverview = {
-  today: "2027-01-11",
+  today: "2027-01-13",
   viewer: { id: "robin", name: "Robin Vale", seat: "premium" as Seat },
   members,
   sources: [
@@ -92,12 +92,12 @@ export const sampleOverview = {
       on: "2027-01-08",
       kind: "upgrade" as const,
       detail: "Kit Arroyo",
-      cents: 1859,
+      cents: 1755,
       status: "paid" as const,
     },
     {
       code: "CM-1031",
-      on: "2026-12-13",
+      on: "2026-12-15",
       kind: "renewal" as const,
       detail: "3 seats",
       cents: 5600,
@@ -105,7 +105,7 @@ export const sampleOverview = {
     },
     {
       code: "CM-1017",
-      on: "2026-11-13",
+      on: "2026-11-15",
       kind: "renewal" as const,
       detail: "2 seats",
       cents: 4800,

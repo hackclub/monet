@@ -28,6 +28,7 @@ import {
   type Source,
 } from "../src/lib/billing/charges";
 import { proratedCents } from "../src/lib/billing/prices";
+import { planRefunds, type Refund } from "../src/lib/billing/refunds";
 import { daysBetween } from "../src/lib/format";
 
 const RENEWS = "2027-01-26";
@@ -74,17 +75,17 @@ const item = (over: Partial<Chargeable> = {}): Chargeable => ({
 const failed = (role: Attempt["role"]): Attempt => ({ role, status: "failed" });
 
 describe("calendar", () => {
-  test("the whole loop ends 7 days before Claude charges us", () => {
+  test("the whole loop ends 5 days before Claude charges us", () => {
     expect(scheduleFor(RENEWS)).toEqual({
-      created: "2027-01-10",
-      primary: "2027-01-13",
-      retry: "2027-01-15",
-      backup: "2027-01-16",
-      notice: "2027-01-18",
-      grace: "2027-01-19",
+      created: "2027-01-12",
+      primary: "2027-01-15",
+      retry: "2027-01-17",
+      backup: "2027-01-18",
+      notice: "2027-01-20",
+      grace: "2027-01-21",
       renewal: "2027-01-26",
     });
-    expect(GRACE_DAYS).toBe(7);
+    expect(GRACE_DAYS).toBe(5);
   });
 
   test("the renewal day starts the next cycle, across years and leap days", () => {
@@ -121,21 +122,31 @@ describe("calendar", () => {
 
   test("collecting runs from the day bills go out until the day before renewal", () => {
     const s = scheduleFor(RENEWS);
-    const days = ["2027-01-09", "2027-01-10", "2027-01-25", "2027-01-26"];
+    const days = ["2027-01-11", "2027-01-12", "2027-01-25", "2027-01-26"];
     expect(days.map((day) => isCollecting(s, day))).toEqual([false, true, true, false]);
   });
 });
 
 describe("prices", () => {
+  test("matches the worked example Anthropic publishes", () => {
+    // Five upgrades on January 15 at $100 more each, with "16 days remaining", came to $258.06.
+    const january = { startsOn: "2026-01-01", renewsOn: "2026-02-01" };
+    const each = { standard: 2500, premium: 12500 };
+    const five = { standard: each.standard * 5, premium: each.premium * 5 };
+    expect(proratedCents("standard", "premium", january, "2026-01-15", five)).toBe(25806);
+  });
+
   test.each([
-    // 3200 × 18 ÷ 31 = 1858.06, rounded up
-    ["standard", "premium", "2027-01-08", 1859],
-    ["standard", "premium", "2026-12-26", 3200],
-    // 3200 ÷ 31 = 103.2
-    ["standard", "premium", "2027-01-25", 104],
-    // 800 × 18 ÷ 31 = 464.5
-    [null, "standard", "2027-01-08", 465],
-    [null, "premium", "2026-12-26", 4000],
+    // 3200 × 17 ÷ 31 = 1754.8
+    ["standard", "premium", "2027-01-08", 1755],
+    // 3200 × 30 ÷ 31 = 3096.8
+    ["standard", "premium", "2026-12-26", 3097],
+    // 800 × 17 ÷ 31 = 438.7
+    [null, "standard", "2027-01-08", 439],
+    // 4000 ÷ 31 = 129.03
+    [null, "premium", "2027-01-24", 129],
+    // No full day is left.
+    [null, "premium", "2027-01-25", 0],
   ] as const)("%s to %s on %s", (from, to, day, cents) => {
     expect(proratedCents(from, to, cycle, day)).toBe(cents);
   });
@@ -210,7 +221,7 @@ describe("renewal bills", () => {
     ]);
   });
 
-  test("a paid downgrade gives nothing back, and other kinds of bill are left alone", () => {
+  test("a paid downgrade needs no new bill, and other kinds of bill are left alone", () => {
     const nothing = { create: [], amend: [], cancel: [] };
     const down = account({ seat: "premium", renewalSeat: "standard" });
     expect(planRenewalBills([down], [bill({ cents: 4000, status: "paid" })])).toEqual(nothing);
@@ -262,6 +273,85 @@ describe("notices", () => {
   });
 });
 
+describe("refunds", () => {
+  const paid = (over: Partial<Bill> = {}) => bill({ cents: 4000, status: "paid", ...over });
+  const refund = (over: Partial<Refund> = {}): Refund => ({
+    id: "r1",
+    billId: "b1",
+    cents: 4000,
+    reason: "not_renewing",
+    status: "waiting",
+    ...over,
+  });
+  const premium = account({ seat: "premium" });
+  const gone = account({ seat: "premium", status: "removed" });
+  const smaller = account({ seat: "premium", renewalSeat: "standard" });
+  const plan = (who: Account, over: Partial<Parameters<typeof planRefunds>[0]> = {}) =>
+    planRefunds({
+      accounts: [who],
+      cycleBills: [paid()],
+      refunds: [],
+      undelivered: new Set(),
+      today: "2027-01-25",
+      renewsOn: RENEWS,
+      ...over,
+    });
+
+  test("leaving before renewal gives it all back, and a smaller seat gives the difference", () => {
+    expect(plan(gone).create).toEqual([{ billId: "b1", cents: 4000, reason: "not_renewing" }]);
+    expect(plan(smaller).create).toEqual([{ billId: "b1", cents: 3200, reason: "smaller_seat" }]);
+    expect(plan(premium)).toEqual({ create: [], cancel: [] });
+  });
+
+  test("nothing comes back from renewal day, as Claude has been paid by then", () => {
+    expect(plan(gone, { today: RENEWS })).toEqual({ create: [], cancel: [] });
+  });
+
+  test("a bill that is unpaid or still moving is not refunded yet", () => {
+    for (const status of ["open", "charging", "canceled"] as const)
+      expect(plan(gone, { cycleBills: [paid({ status })] }).create).toEqual([]);
+  });
+
+  test("an upgrade is refunded only if it never happened, even after renewal", () => {
+    const upgrade = paid({ kind: "upgrade", cents: 1755 });
+    const over = { cycleBills: [upgrade], today: "2027-01-28" };
+    expect(plan(premium, over).create).toEqual([]);
+    expect(plan(premium, { ...over, undelivered: new Set(["b1"]) }).create).toEqual([
+      { billId: "b1", cents: 1755, reason: "never_delivered" },
+    ]);
+  });
+
+  test("running it again adds nothing, and never gives back more than was paid", () => {
+    for (const status of ["waiting", "sending", "sent"] as const)
+      expect(plan(gone, { refunds: [refund({ status })] })).toEqual({ create: [], cancel: [] });
+    // Downgraded first, then left: only the rest is still owed.
+    const part = refund({ cents: 3200, status: "sent" });
+    expect(plan(gone, { refunds: [part] }).create).toMatchObject([{ cents: 800 }]);
+  });
+
+  test("two paid bills are refunded newest first", () => {
+    const cycleBills = [paid({ cents: 800 }), paid({ id: "b2", cents: 3200 })];
+    expect(plan(smaller, { cycleBills }).create).toMatchObject([{ billId: "b2", cents: 3200 }]);
+    expect(plan(gone, { cycleBills }).create.map((r) => [r.billId, r.cents])).toEqual([
+      ["b2", 3200],
+      ["b1", 800],
+    ]);
+  });
+
+  test("changing your mind cancels a waiting refund, or bills again once it was sent", () => {
+    expect(plan(premium, { refunds: [refund()] })).toEqual({ create: [], cancel: ["r1"] });
+    expect(planRenewalBills([premium], [paid()], [refund()]).create).toEqual([]);
+    expect(planRenewalBills([premium], [paid()], [refund({ status: "sent" })]).create).toEqual([
+      { accountId: "kit", payerId: "robin", cents: 4000 },
+    ]);
+    // Came back to a smaller seat instead: the full refund is replaced by a partial one.
+    expect(plan(smaller, { refunds: [refund()] })).toEqual({
+      create: [{ billId: "b1", cents: 3200, reason: "smaller_seat" }],
+      cancel: ["r1"],
+    });
+  });
+});
+
 describe("charges", () => {
   const plan = (items: Chargeable[], day: string) => planCharges(items, day, RENEWS);
 
@@ -281,7 +371,7 @@ describe("charges", () => {
       item({ bill: bill({ id: "b3" }), funding: funding({ member: source("own") }) }),
       item({ bill: bill({ id: "b4", kind: "upgrade", cents: 1859 }) }),
     ];
-    const { batches, holds } = plan(items, "2027-01-13");
+    const { batches, holds } = plan(items, "2027-01-15");
     expect(holds).toEqual([]);
     expect(batches.map((b) => [b.sourceId, b.kind, b.cents, b.billIds])).toEqual([
       ["main", "renewal", 4800, ["b1", "b2"]],
@@ -292,10 +382,10 @@ describe("charges", () => {
 
   test("nothing is charged early, after renewal, or while a transfer is unsettled", () => {
     const nothing = { batches: [], holds: [] };
-    expect(plan([item()], "2027-01-12")).toEqual(nothing);
+    expect(plan([item()], "2027-01-14")).toEqual(nothing);
     expect(plan([item()], RENEWS)).toEqual(nothing);
     for (const status of ["paid", "charging", "canceled"] as const)
-      expect(plan([item({ bill: bill({ status }) })], "2027-01-13")).toEqual(nothing);
+      expect(plan([item({ bill: bill({ status }) })], "2027-01-15")).toEqual(nothing);
     for (const status of ["pending", "unknown", "completed"] as const)
       expect(plan([item({ attempts: [{ role: "first", status }] })], "2027-01-20")).toEqual(
         nothing,
@@ -304,11 +394,11 @@ describe("charges", () => {
 
   test("with autopay off, or over the cap, the payer is asked and the backup waits its turn", () => {
     const off = item({ funding: funding({ primary: source("main", { autopay: false }) }) });
-    expect(plan([off], "2027-01-13")).toEqual({
+    expect(plan([off], "2027-01-15")).toEqual({
       batches: [],
       holds: [{ billIds: ["b1"], sourceId: "main", reason: "autopay_off" }],
     });
-    expect(plan([off], "2027-01-16").batches).toMatchObject([
+    expect(plan([off], "2027-01-18").batches).toMatchObject([
       { sourceId: "spare", role: "backup" },
     ]);
 
@@ -316,7 +406,7 @@ describe("charges", () => {
       primary: source("main", { capCents: 4000, chargedCents: 3201 }),
       backup: null,
     });
-    expect(plan([item({ funding: capped })], "2027-01-16").holds).toEqual([
+    expect(plan([item({ funding: capped })], "2027-01-18").holds).toEqual([
       { billIds: ["b1"], sourceId: "main", reason: "over_cap" },
     ]);
   });
@@ -332,7 +422,7 @@ describe("charges", () => {
 
   test("someone with no HCB organization gets a donation link", () => {
     const none = item({ funding: { member: null, primary: null, backup: null } });
-    expect(plan([none], "2027-01-13").holds).toEqual([
+    expect(plan([none], "2027-01-15").holds).toEqual([
       { billIds: ["b1"], sourceId: null, reason: "no_source" },
     ]);
   });
@@ -355,26 +445,26 @@ describe("charges", () => {
 
   test("a failed primary is tried twice, then the backup is charged once", () => {
     expect(run((id) => (id === "main" ? "failed" : "completed"))).toEqual([
-      "01-13 main failed",
       "01-15 main failed",
-      "01-16 spare completed",
+      "01-17 main failed",
+      "01-18 spare completed",
     ]);
   });
 
-  test("if everything fails, trying stops before the grace week", () => {
-    expect(run(() => "failed").at(-1)).toBe("01-16 spare failed");
+  test("if everything fails, trying stops before the grace period", () => {
+    expect(run(() => "failed").at(-1)).toBe("01-18 spare failed");
   });
 
   test("a timeout never leads to a second transfer", () => {
-    expect(run(() => "unknown")).toEqual(["01-13 main unknown"]);
+    expect(run(() => "unknown")).toEqual(["01-15 main unknown"]);
   });
 
   test("a job that misses days carries on without skipping a source", () => {
-    const missed = ["2027-01-13", "2027-01-14", "2027-01-15", "2027-01-16", "2027-01-17"];
+    const missed = ["2027-01-15", "2027-01-16", "2027-01-17", "2027-01-18", "2027-01-19"];
     expect(run((id) => (id === "main" ? "failed" : "completed"), missed)).toEqual([
-      "01-18 main failed",
-      "01-19 main failed",
-      "01-20 spare completed",
+      "01-20 main failed",
+      "01-21 main failed",
+      "01-22 spare completed",
     ]);
   });
 
