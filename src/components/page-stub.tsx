@@ -8,7 +8,7 @@ import type { PageName } from "~/lib/pages";
 export function PageStub({ name }: { name: Exclude<PageName, "overview"> }) {
   const { title, empty } = copy.pages[name];
   return (
-    <div className="grid gap-8">
+    <div className="enter grid gap-8">
       <h1 className="text-2xl font-semibold">{title}</h1>
       <Empty title={copy.notBuilt.title} description={empty} />
     </div>

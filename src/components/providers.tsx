@@ -1,6 +1,7 @@
 "use client";
 import { Toasty } from "@cloudflare/kumo";
 import { LinkProvider, type LinkComponentProps } from "@cloudflare/kumo/utils";
+import { MotionConfig } from "motion/react";
 import NextLink from "next/link";
 import { forwardRef } from "react";
 
@@ -17,7 +18,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <TRPCReactProvider>
       <LinkProvider component={AppLink}>
-        <Toasty>{children}</Toasty>
+        <MotionConfig reducedMotion="user">
+          <Toasty>{children}</Toasty>
+        </MotionConfig>
       </LinkProvider>
     </TRPCReactProvider>
   );

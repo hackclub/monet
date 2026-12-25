@@ -39,6 +39,7 @@ export function Shell({ name, role, children }: Props) {
   // This only decides which links to show. Each page checks access itself.
   const pages = Object.entries(PAGES).filter(([, page]) => atLeast(role, page.minimum));
   const current = pages.find(([href]) => href === path)?.[1];
+  const title = current ? copy.pages[current.name].title : copy.notFound.title;
   return (
     <Sidebar.Provider defaultOpen>
       {/* Kumo sizes this to its links, so pin it to the window. */}
@@ -78,18 +79,19 @@ export function Shell({ name, role, children }: Props) {
         </Sidebar.Footer>
       </Sidebar>
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex min-h-14 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-kumo-line bg-kumo-base px-4 py-2 sm:px-6">
+        <header className="flex min-h-14 items-center justify-between gap-4 border-b border-kumo-line bg-kumo-base px-4 py-2 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <span className="md:hidden">
               <Sidebar.Trigger />
             </span>
-            <Breadcrumbs>
-              <Breadcrumbs.Link href="/">{copy.app.name}</Breadcrumbs.Link>
-              <Breadcrumbs.Separator />
-              <Breadcrumbs.Current>
-                {current ? copy.pages[current.name].title : copy.notFound.title}
-              </Breadcrumbs.Current>
-            </Breadcrumbs>
+            <span className="truncate font-medium sm:hidden">{title}</span>
+            <div className="max-sm:hidden">
+              <Breadcrumbs>
+                <Breadcrumbs.Link href="/">{copy.app.name}</Breadcrumbs.Link>
+                <Breadcrumbs.Separator />
+                <Breadcrumbs.Current>{title}</Breadcrumbs.Current>
+              </Breadcrumbs>
+            </div>
             <Badge variant="warning">{copy.topbar.sample}</Badge>
           </div>
           <div className="flex items-center gap-2">
@@ -97,7 +99,9 @@ export function Shell({ name, role, children }: Props) {
             <AccountMenu name={name} role={role} />
           </div>
         </header>
-        <main className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-10">{children}</main>
+        <main className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-8 lg:px-12 lg:py-14">
+          {children}
+        </main>
       </div>
     </Sidebar.Provider>
   );

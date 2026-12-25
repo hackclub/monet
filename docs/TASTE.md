@@ -73,3 +73,13 @@ Kumo wins by default. These are open for Barnav:
 - **Dark first.** About a third of the bookmarks are dark only. Monet follows the system setting and has a switch.
 - **Color for the mark.** Kumo's brand color is Cloudflare orange, so the mark uses Kumo's link blue.
 - **Motion and illustration.** Common in the bookmarks. Left out here, since this page is about money.
+
+## After the first review
+
+Barnav found the bill crowded and still. Since then:
+
+- **One line per person.** Name, seat, price. Emails moved off this page.
+- **Status only when something is not normal.** Three "Active" badges said nothing, and hid the one that mattered.
+- **Fold what is not needed yet.** People who pay for themselves, and what happens after a failed charge, open on request.
+- **Row actions appear when a row is pointed at or focused.** Touch screens always show them.
+- **Motion explains, then stops.** Sections rise in once, a highlight slides between rows, folds open smoothly and the theme fades. Nothing loops, and all of it is off when someone asks for reduced motion.

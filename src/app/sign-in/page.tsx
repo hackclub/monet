@@ -10,7 +10,7 @@ export default async function SignIn({ searchParams }: PageProps<"/sign-in">) {
   const { error } = await searchParams;
   return (
     <main className="grid min-h-svh place-items-center px-4">
-      <div className="grid w-full max-w-sm justify-items-start gap-6">
+      <div className="enter grid w-full max-w-sm justify-items-start gap-6">
         <Mark className="size-8 text-kumo-link" />
         <div className="grid gap-1.5">
           <h1 className="text-2xl font-semibold">{copy.signIn.title}</h1>

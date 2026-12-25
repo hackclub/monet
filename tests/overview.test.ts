@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 
 import { copy } from "../src/lib/copy";
 import { daysBetween, formatCents, formatDay } from "../src/lib/format";
-import { buildStatement } from "../src/lib/statement";
+import { buildStatement, splitSchedule } from "../src/lib/statement";
 import { createCaller } from "../src/server/api/root";
 
 const data = await createCaller({
@@ -37,4 +37,10 @@ test("money and dates are formatted without drifting", () => {
 
 test("the name is always written Hack Club", () => {
   expect(JSON.stringify(copy)).not.toMatch(/hackclub|HackClub|Hackclub/);
+});
+
+test("the schedule shows three usual dates and keeps the rest for failed charges", () => {
+  const { usual, ifUnpaid } = splitSchedule(data.cycle.steps);
+  expect(usual.map((s) => s.id)).toEqual(["created", "primary", "renewal"]);
+  expect(ifUnpaid.map((s) => s.id)).toEqual(["retry", "backup", "notice", "suspend"]);
 });

@@ -16,3 +16,16 @@ export function buildStatement(data: Overview) {
     cents: groups.reduce((sum, g) => sum + g.cents, 0),
   };
 }
+
+type Step = Overview["cycle"]["steps"][number];
+type UsualStep = Extract<Step, { id: "created" | "primary" | "renewal" }>;
+const isUsual = (step: Step): step is UsualStep =>
+  step.id === "created" || step.id === "primary" || step.id === "renewal";
+
+/** Splits the billing dates into those that always happen and those that follow a failed charge. */
+export function splitSchedule(steps: readonly Step[]) {
+  return {
+    usual: steps.filter(isUsual),
+    ifUnpaid: steps.filter((step): step is Exclude<Step, UsualStep> => !isUsual(step)),
+  };
+}

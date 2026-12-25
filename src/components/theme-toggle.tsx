@@ -20,7 +20,13 @@ export function ThemeToggle() {
   );
   const toggle = () => {
     const mode = dark ? "light" : "dark";
-    document.documentElement.dataset.mode = mode;
+    const apply = () => {
+      document.documentElement.dataset.mode = mode;
+    };
+    // Fades between the two modes where the browser can, and switches at once where it cannot.
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (still || !document.startViewTransition) apply();
+    else document.startViewTransition(apply);
     try {
       localStorage.setItem(THEME_KEY, mode);
     } catch {

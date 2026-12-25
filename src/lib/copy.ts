@@ -1,5 +1,5 @@
 // Every word the interface shows lives here. This is placeholder text: a person rewrites it before launch.
-import { formatCents, formatLongDay } from "./format";
+import { formatCents, formatDay, formatLongDay } from "./format";
 import type { PageName } from "./pages";
 
 const seats = (n: number) => `${n} ${n === 1 ? "seat" : "seats"}`;
@@ -50,14 +50,14 @@ export const copy = {
     description: "Monet is still being made. This part comes in a later step.",
   },
   seat: { standard: "Standard", premium: "Premium" },
-  status: { active: "Active", queued: "Waiting for an admin" },
+  status: { queued: "Waiting for an admin" },
   billKind: { renewal: "Renewal", upgrade: "Upgrade" },
-  billStatus: { paid: "Paid" },
-  sourceRole: { primary: "Primary", backup: "Backup", member: "One member" },
   overview: {
     addMember: "Add member",
-    you: "You",
+    you: "you",
     recentBills: "Recent bills",
+    bill: (kind: string, detail: string) => `${kind}, ${detail}`,
+    paidOn: (day: string) => `Paid ${formatDay(day)}`,
     yourSeat: "Your seat",
     perMonth: "a month",
     rowActions: (name: string) => `Actions for ${name}`,
@@ -68,28 +68,27 @@ export const copy = {
       remove: "Remove",
     },
   },
-  table: {
-    status: "Status",
-    bill: "Bill",
-    date: "Date",
-    amount: "Amount",
-  },
   statement: {
     due: (cents: number, day: string) => `${formatCents(cents)} is due on ${formatLongDay(day)}.`,
     covers: (n: number, sources: number, renews: string) =>
-      `It pays for ${seats(n)} from ${sources} HCB ${sources === 1 ? "organization" : "organizations"}, so everyone stays on when Claude renews on ${formatLongDay(renews)}.`,
+      `For ${seats(n)}, from ${sources} HCB ${sources === 1 ? "organization" : "organizations"}. Claude renews on ${formatLongDay(renews)}.`,
     next: "Your next bill",
     total: "Total",
-    notOnBill: "On your team, not on your bill",
+    notOnBill: (n: number) =>
+      n === 1 ? "1 person pays for their own seat" : `${n} people pay for their own seats`,
     schedule: "Before renewal",
+    ifUnpaid: "If a charge fails",
   },
   steps: {
-    created: { name: "Bill sent", note: "You get one Slack message with the total" },
-    primary: { name: "First charge", note: "Taken from your primary source" },
+    created: { name: "Bill sent" },
+    primary: { name: "Charge" },
     retry: { name: "Second try", note: "Only if the first charge failed" },
     backup: { name: "Backup charged", note: "Only if your primary source failed" },
     notice: { name: "Final notice", note: "Only if the bill is still unpaid" },
-    suspend: { name: "Seats at risk", note: "Unpaid seats go to an admin" },
-    renewal: { name: "Renewal", note: "Unpaid seats are suspended" },
+    suspend: {
+      name: "Seats at risk",
+      note: "Unpaid seats go to an admin, and are suspended at renewal",
+    },
+    renewal: { name: "Renewal" },
   },
 };

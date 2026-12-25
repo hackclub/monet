@@ -1,45 +1,43 @@
 "use client";
-import { Badge, Button, DropdownMenu, LayerCard, Table, Text } from "@cloudflare/kumo";
-import { DotsThreeIcon, PlusIcon } from "@phosphor-icons/react";
+import { Button, DropdownMenu } from "@cloudflare/kumo";
+import { DotsThreeIcon } from "@phosphor-icons/react";
 
+import { GlideList } from "~/components/glide-list";
+import { Reveal } from "~/components/reveal";
 import { useNotBuilt } from "~/components/use-not-built";
 import { copy } from "~/lib/copy";
 import { formatCents, formatDay } from "~/lib/format";
+import { SEAT_CENTS } from "~/lib/seats";
+import { splitSchedule } from "~/lib/statement";
 import type { Member, Overview } from "~/server/sample/overview";
 
-export function PageTitle() {
-  const notBuilt = useNotBuilt();
+/** A status shows only when something is not normal, so it stands out when it does. */
+export function MemberRow({ member, you }: { member: Member; you: boolean }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-4">
-      <h1 className="text-2xl font-semibold">{copy.pages.overview.title}</h1>
-      <Button variant="primary" icon={PlusIcon} onClick={notBuilt}>
-        {copy.overview.addMember}
-      </Button>
-    </div>
-  );
-}
-
-export function SeatStatus({ status }: { status: Member["status"] }) {
-  return (
-    <Badge variant={status === "active" ? "success" : "warning"} appearance="dot">
-      {copy.status[status]}
-    </Badge>
-  );
-}
-
-export function MemberName({ member, you }: { member: Member; you: boolean }) {
-  return (
-    <div className="min-w-0">
-      <div className="flex items-center gap-2">
-        <span className="truncate font-medium">{member.name}</span>
-        {you && <Badge variant="secondary">{copy.overview.you}</Badge>}
+    <>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-kumo-default">
+          {member.name}
+          {you && <span className="text-kumo-subtle"> ({copy.overview.you})</span>}
+        </p>
+        <p className="flex flex-wrap items-center gap-x-3 text-kumo-subtle">
+          {copy.seat[member.seat]}
+          {member.status !== "active" && (
+            <span className="flex items-center gap-1.5 text-kumo-warning">
+              <span aria-hidden className="size-1.5 rounded-full bg-kumo-warning" />
+              {copy.status[member.status]}
+            </span>
+          )}
+        </p>
       </div>
-      <div className="truncate text-kumo-subtle">{member.email}</div>
-    </div>
+      <RowActions name={member.name} />
+      <span className="text-kumo-subtle tabular-nums">{formatCents(SEAT_CENTS[member.seat])}</span>
+    </>
   );
 }
 
-export function RowActions({ name }: { name: string }) {
+/** Hidden until the row is pointed at or focused. Touch screens always show it. */
+function RowActions({ name }: { name: string }) {
   const notBuilt = useNotBuilt();
   const { actions } = copy.overview;
   return (
@@ -52,6 +50,7 @@ export function RowActions({ name }: { name: string }) {
             shape="square"
             icon={DotsThreeIcon}
             aria-label={copy.overview.rowActions(name)}
+            className="transition-opacity duration-200 group-hover/row:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100 [@media(hover:hover)]:not-group-hover/row:not-focus-visible:not-data-popup-open:opacity-0"
           />
         }
       />
@@ -68,46 +67,68 @@ export function RowActions({ name }: { name: string }) {
   );
 }
 
-export function RecentBillsTable({ bills }: { bills: Overview["recentBills"] }) {
+export function RecentBills({ bills }: { bills: Overview["recentBills"] }) {
   return (
-    <section className="grid gap-3">
-      <Text as="h2" variant="heading">
-        {copy.overview.recentBills}
-      </Text>
-      <LayerCard className="relative overflow-x-auto p-0">
-        <Table>
-          <Table.Header>
-            <Table.Row>
-              <Table.Head>{copy.table.bill}</Table.Head>
-              <Table.Head>{copy.table.date}</Table.Head>
-              <Table.Head>{copy.table.status}</Table.Head>
-              <Table.Head className="text-right">{copy.table.amount}</Table.Head>
-            </Table.Row>
-          </Table.Header>
-          <Table.Body>
-            {bills.map((bill) => (
-              <Table.Row key={bill.code}>
-                <Table.Cell>
-                  <span className="font-medium">{copy.billKind[bill.kind]}</span>
-                  <span className="text-kumo-subtle">
-                    {" "}
-                    {bill.detail}, {bill.code}
-                  </span>
-                </Table.Cell>
-                <Table.Cell className="whitespace-nowrap">{formatDay(bill.on)}</Table.Cell>
-                <Table.Cell>
-                  <Badge variant="success" appearance="dot">
-                    {copy.billStatus[bill.status]}
-                  </Badge>
-                </Table.Cell>
-                <Table.Cell className="text-right tabular-nums">
-                  {formatCents(bill.cents)}
-                </Table.Cell>
-              </Table.Row>
+    <section className="enter grid gap-2 px-2 [--i:3]">
+      <h2 className="px-4 font-medium">{copy.overview.recentBills}</h2>
+      <GlideList items={bills} itemKey={(b) => b.code}>
+        {(bill) => (
+          <>
+            <div className="min-w-0 flex-1">
+              <p className="truncate">
+                {copy.overview.bill(copy.billKind[bill.kind], bill.detail)}
+              </p>
+              <p className="text-kumo-subtle">{copy.overview.paidOn(bill.on)}</p>
+            </div>
+            <span className="text-kumo-subtle tabular-nums">{formatCents(bill.cents)}</span>
+          </>
+        )}
+      </GlideList>
+    </section>
+  );
+}
+
+/** The dates that always happen. What follows a failed charge is folded away. */
+export function Schedule({ cycle, today }: { cycle: Overview["cycle"]; today: string }) {
+  const { usual, ifUnpaid } = splitSchedule(cycle.steps);
+  const next = usual.find((step) => step.on >= today)?.id;
+  return (
+    <section className="grid gap-4">
+      <h2 className="text-kumo-subtle">{copy.statement.schedule}</h2>
+      <ol className="relative grid gap-5">
+        <span aria-hidden className="draw absolute top-2 bottom-2 left-[3px] w-px bg-kumo-line" />
+        {usual.map((step) => (
+          <li key={step.id} className="relative flex items-baseline gap-4">
+            <span
+              aria-hidden
+              className={`size-[7px] shrink-0 -translate-y-px rounded-full ${step.id === next ? "bg-kumo-contrast" : "bg-kumo-fill-hover"}`}
+            />
+            <span className={`flex-1 ${step.id === next ? "font-medium" : ""}`}>
+              {copy.steps[step.id].name}
+            </span>
+            <time dateTime={step.on} className="text-kumo-subtle tabular-nums">
+              {formatDay(step.on)}
+            </time>
+          </li>
+        ))}
+      </ol>
+      <div className="-mx-4 text-kumo-subtle">
+        <Reveal label={copy.statement.ifUnpaid}>
+          <ol className="grid gap-4 px-4 pt-1 pb-3">
+            {ifUnpaid.map((step) => (
+              <li key={step.id}>
+                <p className="flex justify-between gap-4 text-kumo-default">
+                  {copy.steps[step.id].name}
+                  <time dateTime={step.on} className="text-kumo-subtle tabular-nums">
+                    {formatDay(step.on)}
+                  </time>
+                </p>
+                <p>{copy.steps[step.id].note}</p>
+              </li>
             ))}
-          </Table.Body>
-        </Table>
-      </LayerCard>
+          </ol>
+        </Reveal>
+      </div>
     </section>
   );
 }
