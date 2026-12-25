@@ -2,18 +2,17 @@ import { daysBetween } from "~/lib/format";
 
 // Days are plain "YYYY-MM-DD" strings, so no time zone can move them. They also sort as text.
 
-/** Assumed until a Claude owner confirms the renewal date. See docs/DECISIONS.md. */
 export const RENEWAL_DAY = 26;
 /** Collecting ends this many days before Claude charges us, and the rest is time to pay late. */
-export const GRACE_DAYS = 7;
+export const GRACE_DAYS = 5;
 
 /** Days before the renewal that each step happens. */
 export const STEP_DAYS = {
-  created: 16,
-  primary: 13,
-  retry: 11,
-  backup: 10,
-  notice: 8,
+  created: 14,
+  primary: 11,
+  retry: 9,
+  backup: 8,
+  notice: 6,
   grace: GRACE_DAYS,
   renewal: 0,
 } as const;
@@ -63,4 +62,5 @@ export function scheduleFor(renewsOn: string, billedOn?: string): Schedule {
 export const isCollecting = (schedule: Schedule, today: string) =>
   schedule.created <= today && today < schedule.renewal;
 
-export const daysLeft = (cycle: Cycle, today: string) => daysBetween(today, cycle.renewsOn);
+/** Full days left in the cycle. Claude does not count the day of the change itself. */
+export const fullDaysLeft = (cycle: Cycle, today: string) => daysBetween(today, cycle.renewsOn) - 1;

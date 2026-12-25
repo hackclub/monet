@@ -41,6 +41,8 @@ const RULES = {
   requestOrgMcp: from("member"),
   workQueue: from("operator"),
   importCsv: from("operator"),
+  /** Refunds send money out, so a person always approves them. */
+  approveRefund: from("operator"),
   approveOrgMcp: from("owner"),
   changePolicy: from("owner"),
   assignOperators: from("owner"),
