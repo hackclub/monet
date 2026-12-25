@@ -17,12 +17,13 @@ test("the statement groups seats by source and leaves out people who pay for the
   ]);
   expect(s.cents).toBe(8800);
   expect(s.seats).toBe(3);
-  expect(s.selfPaying.map((m) => m.id)).toEqual(["juno"]);
+  expect(s.waiting.map((m) => m.id)).toEqual(["juno"]);
+  expect(s.selfPaying.map((m) => m.id)).toEqual(["wren"]);
 });
 
-test("the sample schedule matches the offsets in docs/SCOPE.md", () => {
+test("the sample schedule matches the offsets in docs/DECISIONS.md", () => {
   const { steps, renewsOn, chargesOn } = data.cycle;
-  expect(steps.map((s) => daysBetween(s.on, renewsOn))).toEqual([10, 7, 5, 4, 2, 1, 0]);
+  expect(steps.map((s) => daysBetween(s.on, renewsOn))).toEqual([16, 13, 11, 10, 8, 7, 0]);
   expect<string | undefined>(steps.find((s) => s.id === "primary")?.on).toBe(chargesOn);
 });
 
@@ -42,5 +43,13 @@ test("the name is always written Hack Club", () => {
 test("the schedule shows three usual dates and keeps the rest for failed charges", () => {
   const { usual, ifUnpaid } = splitSchedule(data.cycle.steps);
   expect(usual.map((s) => s.id)).toEqual(["created", "primary", "renewal"]);
-  expect(ifUnpaid.map((s) => s.id)).toEqual(["retry", "backup", "notice", "suspend"]);
+  expect(ifUnpaid.map((s) => s.id)).toEqual(["retry", "backup", "notice", "grace"]);
+});
+
+test("nobody is shown as waiting before bills go out or after renewal", () => {
+  for (const today of ["2027-01-09", "2027-01-26"]) {
+    const s = buildStatement({ ...data, today });
+    expect(s.waiting).toEqual([]);
+    expect(s.selfPaying).toHaveLength(2);
+  }
 });
