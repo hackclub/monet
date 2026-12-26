@@ -17,6 +17,7 @@ export const membersRouter = createTRPCRouter({
       z.object({
         email: z.email().max(254),
         name: z.string().max(100).optional(),
+        purpose: z.string().max(500).optional(),
         seat,
         payer,
         self: z.boolean().optional(),

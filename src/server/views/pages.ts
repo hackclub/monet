@@ -321,10 +321,19 @@ export async function queuePage(ctx: ViewContext) {
   const age = (created: Date) => Math.max(0, daysBetween(dayInNewYork(created), today));
   const [tasks, unpaid, refundRows, moves] = await Promise.all([
     db
-      .select({ task: seatTasks, name: people.name, email: claudeAccounts.claudeEmail })
+      .select({
+        task: seatTasks,
+        name: people.name,
+        email: claudeAccounts.claudeEmail,
+        purpose: memberships.purpose,
+      })
       .from(seatTasks)
       .innerJoin(claudeAccounts, eq(claudeAccounts.id, seatTasks.accountId))
       .innerJoin(people, eq(people.id, claudeAccounts.personId))
+      .leftJoin(
+        memberships,
+        and(eq(memberships.accountId, claudeAccounts.id), isNull(memberships.endsAt)),
+      )
       .where(eq(seatTasks.status, "open"))
       .orderBy(asc(seatTasks.createdAt)),
     db
@@ -350,13 +359,15 @@ export async function queuePage(ctx: ViewContext) {
     moveViews(ctx, false),
   ]);
   return {
-    tasks: tasks.map(({ task, name, email }) => ({
+    tasks: tasks.map(({ task, name, email, purpose }) => ({
       id: task.id,
       action: task.action,
       from: task.fromSeat,
       to: task.toSeat,
       name,
       email,
+      // Only someone new needs explaining.
+      purpose: task.action === "invite" ? purpose : null,
       days: age(task.createdAt),
     })),
     unpaid: unpaid.map(({ bill, name }) => ({

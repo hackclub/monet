@@ -1,5 +1,5 @@
 "use client";
-import { Button, Input, Radio, Select, Switch } from "@cloudflare/kumo";
+import { Button, Input, InputArea, Radio, Select, Switch } from "@cloudflare/kumo";
 import { PlusIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 
@@ -41,6 +41,7 @@ export function AddMember(props: Props) {
 function AddMemberDialog({ prices, teams, open, onClose }: Props & DialogControl) {
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
+  const [purpose, setPurpose] = useState("");
   const [seat, setSeat] = useState<Seat>("standard");
   const [payer, setPayer] = useState<"sponsor" | "member">("sponsor");
   const [self, setSelf] = useState(false);
@@ -59,11 +60,12 @@ function AddMemberDialog({ prices, teams, open, onClose }: Props & DialogControl
       description={copy.add.description}
       submit={copy.add.submit}
       pending={add.isPending}
-      disabled={!email || (teams && !teamId)}
+      disabled={!email || (!self && !purpose.trim()) || (teams && !teamId)}
       onSubmit={() =>
         add.mutate({
           email,
           name: name || undefined,
+          purpose: self ? undefined : purpose,
           seat,
           payer: self ? "sponsor" : payer,
           self,
@@ -93,6 +95,16 @@ function AddMemberDialog({ prices, teams, open, onClose }: Props & DialogControl
         value={email}
         onChange={(e) => setEmail(e.target.value)}
       />
+      {!self && (
+        <InputArea
+          label={copy.add.purpose}
+          description={copy.add.purposeHint}
+          required
+          maxLength={500}
+          value={purpose}
+          onChange={(e) => setPurpose(e.target.value)}
+        />
+      )}
       <Radio.Group
         legend={copy.add.seat}
         appearance="card"

@@ -263,7 +263,7 @@ test("someone added after bills go out still gets a renewal bill, even on the la
   await member(robin);
   await run("2027-01-12");
   const add = (email: string, day: string) =>
-    as(robin, day).members.add({ email, seat: "standard", payer: "sponsor" });
+    as(robin, day).members.add({ purpose: "Testing", email, seat: "standard", payer: "sponsor" });
   const late = await add("late@example.com", "2027-01-14");
   await runThrough("2027-01-14", "2027-01-15", "completed");
   expect((await billsOf(late.accountId)).map((b) => b.kind)).toEqual(["new_seat", "renewal"]);
@@ -289,6 +289,7 @@ test("someone who joins after renewal is not billed for it, and nor does a new p
   const old = await member(robin);
   await runThrough("2027-01-12", "2027-01-26", "completed");
   const added = await as(robin, "2027-01-28").members.add({
+    purpose: "Testing",
     email: "after@example.com",
     seat: "premium",
     payer: "sponsor",
@@ -347,6 +348,7 @@ test("a new seat nobody paid for by renewal is billed again at the new cycle's p
   await reset();
   const robin = await sponsor({ sources: 0 });
   const { accountId } = await as(robin, "2027-01-20").members.add({
+    purpose: "Testing",
     email: "slow@example.com",
     seat: "standard",
     payer: "sponsor",

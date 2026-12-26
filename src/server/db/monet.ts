@@ -116,6 +116,8 @@ export const memberships = pgTable(
       .notNull()
       .references(() => people.id),
     fundingOverrideId: text("funding_override_id").references(() => fundingSources.id),
+    /** What a sponsored member will use Claude for. Empty for a sponsor's own seat. */
+    purpose: text("purpose"),
     startsAt: createdAt(),
     endsAt: timestamp("ends_at", { withTimezone: true }),
   },
