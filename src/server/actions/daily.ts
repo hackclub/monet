@@ -1,6 +1,6 @@
 // The daily billing job. It works out what should be true today and changes only what is not, so a
 // second run on the same day does nothing, and a missed day is caught up on the next one.
-import { and, asc, eq, inArray, isNull, lte, ne, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
 
 import {
   billNotices,
@@ -12,8 +12,9 @@ import {
   type Account,
   type SeatBill,
 } from "~/lib/billing/bills";
-import { scheduleFor } from "~/lib/billing/calendar";
+import { addMonths, scheduleFor } from "~/lib/billing/calendar";
 import { planCharges, type Chargeable, type Source } from "~/lib/billing/charges";
+import { isDonationExpected, planCredits, type Coverage } from "~/lib/billing/plans";
 import type { Prices } from "~/lib/billing/prices";
 import { planRefunds, type Refund } from "~/lib/billing/refunds";
 import { dayInNewYork } from "~/lib/format";
@@ -23,8 +24,10 @@ import {
   bills,
   claudeAccounts,
   cycles,
+  donations,
   fundingSources,
   memberships,
+  monthlyDonations,
   paymentBatchBills,
   paymentBatches,
   refunds,
@@ -32,6 +35,7 @@ import {
 } from "~/server/db/schema";
 import { audit, currentCycle, jobScope, readPrices, type Scope, type Tx } from "./core";
 import { notify, startCharge } from "./payments";
+import { proposePlanRefunds, readPlans } from "./plans";
 import { billSeat, holdsSeat, leaveSeat, moveToSeat } from "./seats";
 
 /** Any fixed number that no other lock in this database uses. */
@@ -64,14 +68,17 @@ export function runDailyBilling(db: Db, today: string) {
     const cycle = await currentCycle(tx, today);
     const prices = await readPrices(tx);
 
+    const plans = await readPlans(tx);
+    const isExpected = await donationsExpected(scope);
     const done = {
+      plansDropped: await dropStalePlans(scope, cycle),
       seatsRenewed: await startDowngrades(scope),
       billedAgain: await rollOver(scope),
-      billsSent: await sendRenewals(scope, cycle, prices),
-      suspended: await endUnpaid(scope),
-      ...(await chargeDue(scope)),
-      finalNotices: await sendFinalNotices(scope),
-      refundsToApprove: await proposeRefunds(scope, cycle, prices),
+      billsSent: await sendRenewals(scope, cycle, prices, plans),
+      suspended: await endUnpaid(scope, prices, plans),
+      ...(await chargeDue(scope, isExpected)),
+      finalNotices: await sendFinalNotices(scope, isExpected),
+      refundsToApprove: await proposeRefunds(scope, cycle, prices, plans),
     };
     if (Object.values(done).some((count) => count > 0))
       await audit(scope, { action: "billing.daily", target: cycle.id, after: { today, ...done } });
@@ -103,6 +110,61 @@ async function startDowngrades(scope: Scope) {
   return due.length;
 }
 
+/**
+ * Plans waiting for payment. One is dropped after a month, or when its payer no longer pays for a
+ * seat there. The seat goes on with a bill each month.
+ */
+async function dropStalePlans({ tx, today }: Scope, cycle: Cycle) {
+  const open = await tx
+    .select()
+    .from(bills)
+    .where(and(eq(bills.kind, "plan"), eq(bills.status, "open")));
+  if (open.length === 0) return 0;
+  const accounts = new Map((await currentMembers(tx)).map((m) => [m.account.id, toAccount(m)]));
+  const isStale = (bill: BillRow) => {
+    const account = accounts.get(bill.accountId);
+    const wanted = account && seatAtRenewal(account) && account.payerId === bill.payerId;
+    return !wanted || addMonths(bill.billedOn, 1) <= today;
+  };
+  const [stale, kept] = [open.filter(isStale), open.filter((bill) => !isStale(bill))];
+  const ids = (list: BillRow[]) => list.map((bill) => bill.id);
+  if (stale.length > 0)
+    await tx
+      .update(bills)
+      .set({ status: "canceled" })
+      .where(inArray(bills.id, ids(stale)));
+  if (kept.length > 0)
+    await tx
+      .update(bills)
+      .set({ cycleId: cycle.id })
+      .where(inArray(bills.id, ids(kept)));
+  return stale.length;
+}
+
+/**
+ * Whether a bill can wait for the next monthly donation, so nobody is charged or warned meanwhile.
+ * If this month's donation came and was too small, the rest is charged as usual.
+ */
+async function donationsExpected({ tx, today }: Scope) {
+  const active = await tx
+    .select()
+    .from(monthlyDonations)
+    .where(eq(monthlyDonations.status, "active"));
+  const due = active.filter((row) => isDonationExpected(row.lastPaidOn, today));
+  if (due.length === 0) return () => false;
+  const accountIds = due.map((row) => row.accountId);
+  const came = await tx
+    .select({ accountId: bills.accountId, cycleId: bills.cycleId })
+    .from(donations)
+    .innerJoin(bills, eq(bills.id, donations.billId))
+    .where(inArray(bills.accountId, accountIds));
+  return (bill: BillRow) =>
+    bill.kind === "renewal" &&
+    accountIds.includes(bill.accountId) &&
+    !came.some((row) => row.accountId === bill.accountId && row.cycleId === bill.cycleId);
+}
+type Expected = Awaited<ReturnType<typeof donationsExpected>>;
+
 /** An upgrade or new seat nobody paid for by renewal is billed again, for the new cycle. */
 async function rollOver(scope: Scope) {
   const { tx, today } = scope;
@@ -133,7 +195,7 @@ async function rollOver(scope: Scope) {
 }
 
 /** Creates, changes and cancels renewal bills, then tells each payer once. */
-async function sendRenewals(scope: Scope, cycle: Cycle, prices: Prices) {
+async function sendRenewals(scope: Scope, cycle: Cycle, prices: Prices, plans: Coverage[]) {
   const { tx, today } = scope;
   const members = await currentMembers(tx);
   const current = await billsIn(tx, cycle.id);
@@ -154,13 +216,25 @@ async function sendRenewals(scope: Scope, cycle: Cycle, prices: Prices) {
   if (ended) {
     const before = members.filter((m) => dayInNewYork(m.account.createdAt) < cycle.startsOn);
     const endedBills = await billsIn(tx, ended.id);
-    for (const bill of planMissedRenewals(before.map(toAccount), endedBills, current, prices))
+    for (const bill of planMissedRenewals(
+      before.map(toAccount),
+      endedBills,
+      current,
+      prices,
+      planCredits(plans, ended.renewsOn, prices),
+    ))
       await create(ended.id, bill);
   }
 
   if (today >= scheduleFor(cycle.renewsOn).created) {
     const accounts = members.map(toAccount);
-    const changes = planRenewalBills(accounts, current, await refundsFor(tx, current), prices);
+    const changes = planRenewalBills(
+      accounts,
+      current,
+      await refundsFor(tx, current),
+      prices,
+      planCredits(plans, cycle.renewsOn, prices),
+    );
     const seatOf = new Map(accounts.map((account) => [account.id, seatAtRenewal(account)]));
     if (changes.cancel.length > 0)
       await tx.update(bills).set({ status: "canceled" }).where(inArray(bills.id, changes.cancel));
@@ -202,7 +276,7 @@ async function tellPayers({ tx, today }: Scope, told: BillRow[]) {
 }
 
 /** Seats nobody paid for by the end of the grace period. */
-async function endUnpaid(scope: Scope) {
+async function endUnpaid(scope: Scope, prices: Prices, plans: Coverage[]) {
   const { tx, today } = scope;
   let ended = 0;
   const again: BillRow[] = [];
@@ -221,7 +295,10 @@ async function endUnpaid(scope: Scope) {
     const counted = all.filter(
       (bill) => !waiting.has(bill.id) && (bill.status !== "open" || isDue(bill)),
     );
-    const { suspend, keepPaidSeat } = unpaidAccounts(counted);
+    const { suspend, keepPaidSeat } = unpaidAccounts(
+      counted,
+      planCredits(plans, cycle.renewsOn, prices).keys(),
+    );
     const members = new Map((await currentMembers(tx)).map((m) => [m.account.id, m]));
     for (const id of [...suspend, ...keepPaidSeat]) {
       const member = members.get(id);
@@ -260,7 +337,7 @@ const cyclesWithOpenBills = async (tx: Tx) =>
   ).map((row) => row.cycle);
 
 /** Starts the transfers due today, and tells payers about bills that cannot be charged. */
-async function chargeDue(scope: Scope) {
+async function chargeDue(scope: Scope, isExpected: Expected) {
   const { tx, today } = scope;
   const members = new Map((await currentMembers(tx)).map((m) => [m.account.id, m]));
   const sources = await tx.select().from(fundingSources);
@@ -295,6 +372,7 @@ async function chargeDue(scope: Scope) {
           }
         : null;
     const items = open.flatMap((bill): Chargeable[] => {
+      if (isExpected(bill)) return [];
       // Tries from before the bill changed do not count: it may even have a new payer.
       const mine = tries.filter((t) => t.billId === bill.id && t.batch.chargedOn >= bill.billedOn);
       if (mine.some((t) => t.batch.chargedOn === today)) return [];
@@ -343,7 +421,7 @@ async function chargeDue(scope: Scope) {
 }
 
 /** The last warning goes to the payer and the person whose seat it is, one message each. */
-async function sendFinalNotices(scope: Scope) {
+async function sendFinalNotices(scope: Scope, isExpected: Expected) {
   const { tx, today } = scope;
   const rows = await tx
     .select({ bill: bills, renewsOn: cycles.renewsOn, personId: claudeAccounts.personId })
@@ -353,7 +431,8 @@ async function sendFinalNotices(scope: Scope) {
     .where(and(eq(bills.kind, "renewal"), eq(bills.status, "open"), isNull(bills.finalNoticeOn)))
     .orderBy(asc(bills.createdAt));
   const due = rows.filter(
-    ({ bill, renewsOn }) => today >= scheduleFor(renewsOn, bill.billedOn).notice,
+    ({ bill, renewsOn }) =>
+      !isExpected(bill) && today >= scheduleFor(renewsOn, bill.billedOn).notice,
   );
   if (due.length === 0) return 0;
   const personOf = new Map(due.map(({ bill, personId }) => [bill.accountId, personId]));
@@ -393,7 +472,7 @@ async function refundsFor(tx: Tx, about: { id: string }[]): Promise<Refund[]> {
 }
 
 /** Lists money to give back. Nothing goes out until an operator approves it. */
-async function proposeRefunds(scope: Scope, current: Cycle, prices: Prices) {
+async function proposeRefunds(scope: Scope, current: Cycle, prices: Prices, plans: Coverage[]) {
   const { tx, today } = scope;
   const accounts = (await currentMembers(tx)).map(toAccount);
   // Paid for, but nobody was asked to change Claude, or they were told not to after all.
@@ -403,14 +482,15 @@ async function proposeRefunds(scope: Scope, current: Cycle, prices: Prices) {
     .leftJoin(seatTasks, eq(seatTasks.id, bills.seatTaskId))
     .where(
       and(
-        ne(bills.kind, "renewal"),
+        inArray(bills.kind, ["upgrade", "new_seat"]),
         eq(bills.status, "paid"),
         sql`(${bills.seatTaskId} is null or ${seatTasks.status} = 'canceled')`,
       ),
     );
   const undelivered = new Set(never.map((bill) => bill.id));
   const cycleIds = [...new Set([current.id, ...never.map((bill) => bill.cycleId)])];
-  let changed = 0;
+  const holders = accounts.filter((account) => seatAtRenewal(account) !== null);
+  let changed = await proposePlanRefunds(scope, new Set(holders.map((account) => account.id)));
   for (const cycle of await tx.select().from(cycles).where(inArray(cycles.id, cycleIds))) {
     const cycleBills = await billsIn(tx, cycle.id);
     const { create, cancel } = planRefunds({
@@ -421,6 +501,7 @@ async function proposeRefunds(scope: Scope, current: Cycle, prices: Prices) {
       today,
       renewsOn: cycle.renewsOn,
       prices,
+      credits: planCredits(plans, cycle.renewsOn, prices),
     });
     if (cancel.length > 0)
       await tx.update(refunds).set({ status: "canceled" }).where(inArray(refunds.id, cancel));

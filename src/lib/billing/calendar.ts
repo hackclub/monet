@@ -26,6 +26,16 @@ export function addDays(day: string, days: number) {
   return date.toISOString().slice(0, 10);
 }
 
+/** The same day in another month, or that month's last day if it is shorter. */
+export function addMonths(day: string, months: number) {
+  const date = new Date(`${day}T00:00:00Z`);
+  const wanted = date.getUTCDate();
+  date.setUTCMonth(date.getUTCMonth() + months, 1);
+  const last = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
+  date.setUTCDate(Math.min(wanted, last));
+  return date.toISOString().slice(0, 10);
+}
+
 const later = (a: string, b: string) => (a > b ? a : b);
 
 /** The cycle a day falls in. The renewal day itself starts the next cycle. */

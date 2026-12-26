@@ -3,9 +3,11 @@ import { and, asc, desc, eq, exists, gte, inArray, isNull, lte, ne, or, sql } fr
 import { alias } from "drizzle-orm/pg-core";
 
 import { cycleOn } from "~/lib/billing/calendar";
+import { covers } from "~/lib/billing/plans";
 import { dayInNewYork, daysBetween } from "~/lib/format";
 import { atLeast } from "~/lib/roles";
 import { SEAT_LIMIT } from "~/lib/seats";
+import { readPlans } from "~/server/actions/plans";
 import { countTakenSeats } from "~/server/actions/seats";
 import {
   auditLog,
@@ -332,7 +334,7 @@ export async function queuePage(ctx: ViewContext) {
       .innerJoin(people, eq(people.id, claudeAccounts.personId))
       .where(
         and(
-          ne(bills.kind, "renewal"),
+          inArray(bills.kind, ["upgrade", "new_seat"]),
           inArray(bills.status, ["open", "charging"]),
           isNull(bills.seatTaskId),
         ),
@@ -394,7 +396,7 @@ export async function adminPage(ctx: ViewContext) {
       .innerJoin(paymentBatches, eq(paymentBatches.id, paymentBatchBills.batchId))
       .where(and(eq(paymentBatchBills.billId, bills.id), eq(paymentBatches.status, "failed"))),
   );
-  const [seats, taken, prices, queue, mcpWaiting, [cycle], money] = await Promise.all([
+  const [seats, taken, prices, queue, mcpWaiting, [cycle], money, plans] = await Promise.all([
     seatViews(ctx),
     countTakenSeats(db),
     priceView(ctx),
@@ -409,12 +411,19 @@ export async function adminPage(ctx: ViewContext) {
       })
       .from(bills)
       .innerJoin(cycles, eq(cycles.id, bills.cycleId))
-      .where(and(eq(cycles.renewsOn, renewsOn), ne(bills.status, "canceled")))
+      .where(
+        and(eq(cycles.renewsOn, renewsOn), ne(bills.status, "canceled"), ne(bills.kind, "plan")),
+      )
       .groupBy(bills.status, sql`2`),
+    readPlans(db),
   ]);
   const sum = (test: (row: (typeof money)[number]) => boolean) =>
     money.filter(test).reduce((total, row) => total + row.cents, 0);
-  const collected = sum((row) => row.status === "paid");
+  // Months paid ahead count toward the renewal they are for, not the day the money came.
+  const ahead = plans
+    .filter((plan) => covers(plan, renewsOn))
+    .reduce((total, plan) => total + plan.monthlyCents, 0);
+  const collected = sum((row) => row.status === "paid") + ahead;
   const active = seats.filter((s) => s.status === "active");
   const byTeam = Map.groupBy(seats, (seat) => seat.team.id);
   return {

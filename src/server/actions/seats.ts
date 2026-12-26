@@ -1,4 +1,4 @@
-import { and, eq, inArray, ne, notInArray, sql } from "drizzle-orm";
+import { and, eq, inArray, notInArray, sql } from "drizzle-orm";
 
 import { proratedCents } from "~/lib/billing/prices";
 import { SEAT_LIMIT, type Seat } from "~/lib/seats";
@@ -12,6 +12,7 @@ import {
   seatRequests,
   seatTasks,
 } from "~/server/db/schema";
+import { dropPlans, runningPlan, startPlan } from "./plans";
 import {
   audit,
   currentCycle,
@@ -119,7 +120,8 @@ export async function settleBill(scope: Scope, bill: Bill): Promise<Bill> {
     .set({ status: "paid" })
     .where(eq(bills.id, bill.id))
     .returning();
-  await deliver(scope, paid!);
+  if (bill.kind === "plan") await startPlan(scope, paid!);
+  else await deliver(scope, paid!);
   return paid!;
 }
 
@@ -260,9 +262,19 @@ async function applySeat(
   if (upgrade?.status === "charging") refuse("upgradeBeingPaid");
   if (upgrade && upgrade.seat === seat) refuse("alreadyAsked");
   if (seat === now && !upgrade && !account.renewalSeat) refuse("sameSeat");
+  const [plan] = await tx
+    .select({ id: bills.id })
+    .from(bills)
+    .where(
+      and(eq(bills.accountId, account.id), eq(bills.kind, "plan"), eq(bills.status, "charging")),
+    );
+  if (plan) refuse("planBeingPaid");
   if (upgrade) await tx.update(bills).set({ status: "canceled" }).where(eq(bills.id, upgrade.id));
 
   const prices = await readPrices(tx);
+  const running = await runningPlan(scope, account.id);
+  if (running && prices[seat] < prices[running.seat]) refuse("planLocksSeat");
+  await dropPlans(scope, account.id);
   const renewalSeat = prices[seat] < prices[now] ? seat : null;
   const renewalSeatFrom = renewalSeat && (await currentCycle(tx, scope.today)).renewsOn;
   await tx
@@ -387,6 +399,7 @@ export async function leaveSeat(
   const status = how === "suspend" ? "suspended" : "removed";
   if (account.status === "removed" || account.status === status) refuse("noActiveSeat");
 
+  await dropPlans(scope, account.id);
   // A transfer that is already moving is left alone. If it completes, planRefunds returns it.
   const canceled = await tx
     .update(bills)
@@ -437,7 +450,7 @@ export function openTaskEarly(ctx: ActionContext, input: { billId: string }) {
     const [found] = await scope.tx
       .select({ accountId: bills.accountId })
       .from(bills)
-      .where(and(eq(bills.id, input.billId), ne(bills.kind, "renewal")));
+      .where(and(eq(bills.id, input.billId), inArray(bills.kind, ["upgrade", "new_seat"])));
     if (!found) return refuse("noSuchBill", "NOT_FOUND");
     await lockAccount(scope, found.accountId);
     const [bill] = await scope.tx

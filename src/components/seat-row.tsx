@@ -11,6 +11,10 @@ export function SeatDetail({ seat, renewsOn }: { seat: SeatView; renewsOn: strin
       {seat.renewalSeat && (
         <span>{copy.seatMenu.switchesTo(copy.seat[seat.renewalSeat], renewsOn)}</span>
       )}
+      {seat.paidUntil && <span>{copy.seatMenu.paidUntil(seat.paidUntil)}</span>}
+      {seat.donation === "active" && <span>{copy.seatMenu.donation.active}</span>}
+      {seat.donation === "waiting" && <Flag>{copy.seatMenu.donation.waiting}</Flag>}
+      {seat.openPlan && <Flag>{copy.seatMenu.openPlan(seat.openPlan)}</Flag>}
       {seat.upgradeTo && <Flag>{copy.seatMenu.upgrading}</Flag>}
       {seat.status !== "active" && (
         <Flag tone={seat.status === "suspended" ? "danger" : "warning"}>

@@ -69,7 +69,7 @@ export function MembersView({ data }: { data: MembersData }) {
                         <SeatPayment seat={seat} />
                       </Table.Cell>
                       <Table.Cell className="text-right">
-                        <SeatMenu seat={seat} options={options} operator />
+                        <SeatMenu seat={seat} options={options} me={data.me} operator />
                       </Table.Cell>
                     </Table.Row>
                   ))}

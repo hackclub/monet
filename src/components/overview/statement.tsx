@@ -75,7 +75,7 @@ export function StatementOverview({ data }: { data: OverviewData }) {
   const hasBills = s.groups.length > 0 || s.selfPaying.length > 0 || data.recentBills.length > 0;
   const side = (
     <>
-      {s.own && <YourSeat seat={s.own} prices={prices} asks={asks} />}
+      {s.own && <YourSeat seat={s.own} prices={prices} asks={asks} me={viewer.personId} />}
       <Schedule cycle={cycle} today={today} />
     </>
   );

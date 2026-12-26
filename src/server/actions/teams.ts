@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 
 import { atLeast } from "~/lib/roles";
 import { authorize } from "~/server/api/trpc";
@@ -13,11 +13,15 @@ import {
   type ActionContext,
   type Scope,
 } from "./core";
+import { dropPlans } from "./plans";
 
 type Found = Awaited<ReturnType<typeof lockAccount>>;
 
 /** Unpaid bills follow the new payer, who counts as told today, so any charge waits two days. */
-async function handOverBills({ tx, today }: Scope, accountId: string, payerId: string) {
+async function handOverBills(scope: Scope, accountId: string, payerId: string) {
+  const { tx, today } = scope;
+  // Someone else chose to pay ahead or by donation, so the new payer starts without either.
+  await dropPlans(scope, accountId);
   const moved = await tx
     .update(bills)
     .set({ payerId, billedOn: today, hold: null, finalNoticeOn: null })
@@ -193,7 +197,9 @@ export function remind(ctx: ActionContext, input: { accountId: string }) {
     const open = await tx
       .select()
       .from(bills)
-      .where(and(eq(bills.accountId, account.id), eq(bills.status, "open")));
+      .where(
+        and(eq(bills.accountId, account.id), eq(bills.status, "open"), ne(bills.kind, "plan")),
+      );
     if (!membership || open.length === 0) return refuse("nothingToPay");
     const key = `reminder:${account.id}:${today}`;
     if ((await tx.$count(outbox, eq(outbox.dedupeKey, key))) > 0) refuse("remindedToday");
