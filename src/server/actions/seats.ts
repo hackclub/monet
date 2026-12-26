@@ -27,14 +27,16 @@ import {
   type Tx,
 } from "./core";
 
-type Account = typeof claudeAccounts.$inferSelect;
+export type Account = typeof claudeAccounts.$inferSelect;
+type Found = Awaited<ReturnType<typeof lockAccount>>;
 type Bill = typeof bills.$inferSelect;
 type Task = typeof seatTasks.$inferSelect;
 
 /** Any fixed number that no other lock in this database uses. */
 const SEATS_LOCK = 6_663_802;
 const HOLDS_SEAT = ["queued", "invited", "active"] as const;
-const holdsSeat = (account: Account) => (HOLDS_SEAT as readonly string[]).includes(account.status);
+export const holdsSeat = (account: Account) =>
+  (HOLDS_SEAT as readonly string[]).includes(account.status);
 
 /**
  * Seats that are used or promised. Someone being suspended or removed still counts until an admin
@@ -76,8 +78,8 @@ async function addTask({ tx, today }: Scope, task: typeof seatTasks.$inferInsert
   return created!;
 }
 
-/** Charged on its own, right away. On the last day of a cycle there is nothing to pay. */
-async function billSeat(
+/** Charged on its own. On the last day of a cycle there is nothing to pay. */
+export async function billSeat(
   scope: Scope,
   account: Account,
   payerId: string,
@@ -192,7 +194,13 @@ export function addMember(ctx: ActionContext, input: AddMember) {
     if (before) {
       const [updated] = await tx
         .update(claudeAccounts)
-        .set({ status: "awaiting_payment", seat: null, goalSeat: null, renewalSeat: null })
+        .set({
+          status: "awaiting_payment",
+          seat: null,
+          goalSeat: null,
+          renewalSeat: null,
+          renewalSeatFrom: null,
+        })
         .where(eq(claudeAccounts.id, before.account.id))
         .returning();
       account = updated!;
@@ -256,7 +264,11 @@ async function applySeat(
 
   const prices = await readPrices(tx);
   const renewalSeat = prices[seat] < prices[now] ? seat : null;
-  await tx.update(claudeAccounts).set({ renewalSeat }).where(eq(claudeAccounts.id, account.id));
+  const renewalSeatFrom = renewalSeat && (await currentCycle(tx, scope.today)).renewsOn;
+  await tx
+    .update(claudeAccounts)
+    .set({ renewalSeat, renewalSeatFrom })
+    .where(eq(claudeAccounts.id, account.id));
   const bill =
     prices[seat] > prices[now]
       ? await billSeat(scope, account, membership.payerId, now, seat)
@@ -326,60 +338,96 @@ export function answerSeatRequest(
   });
 }
 
-/** Suspending keeps the person on the team. Removing ends that too. Neither refunds this month. */
+/** Moves someone to a seat that needs no payment, as an admin task if Claude has to change. */
+export async function moveToSeat(scope: Scope, account: Account, seat: Seat) {
+  const { tx, today } = scope;
+  const now = account.goalSeat ?? account.seat;
+  const waiting = await openTask(tx, account.id);
+  let pending = true;
+  if (waiting && waiting.action === "change_seat" && waiting.fromSeat === seat) {
+    // An admin has not started on the change, so there is nothing to undo in Claude.
+    await tx.update(seatTasks).set({ status: "canceled" }).where(eq(seatTasks.id, waiting.id));
+    pending = false;
+  } else if (waiting) {
+    await tx.update(seatTasks).set({ toSeat: seat }).where(eq(seatTasks.id, waiting.id));
+  } else if (now !== seat) {
+    const change = { action: "change_seat", fromSeat: now, toSeat: seat, dueOn: today } as const;
+    await addTask(scope, { accountId: account.id, ...change });
+  } else pending = account.goalSeat !== null;
+  await tx
+    .update(claudeAccounts)
+    .set({ goalSeat: pending ? seat : null, renewalSeat: null, renewalSeatFrom: null })
+    .where(eq(claudeAccounts.id, account.id));
+  await audit(scope, {
+    action: "seat.renew",
+    target: account.id,
+    before: { seat: now },
+    after: { seat },
+  });
+}
+
 export function endSeat(
   ctx: ActionContext,
   input: { accountId: string; how: "suspend" | "remove" },
 ) {
   return inTransaction(ctx, async (scope) => {
-    const { tx, today } = scope;
-    const { account, membership, target } = await lockAccount(scope, input.accountId);
-    authorize(ctx.viewer, "manageMember", target);
-    const status = input.how === "suspend" ? "suspended" : "removed";
-    if (account.status === "removed" || account.status === status) refuse("noActiveSeat");
-
-    // A transfer that is already moving is left alone. If it completes, planRefunds returns it.
-    const canceled = await tx
-      .update(bills)
-      .set({ status: "canceled" })
-      .where(and(eq(bills.accountId, account.id), eq(bills.status, "open")))
-      .returning({ code: bills.code });
-    const waiting = await openTask(tx, account.id);
-    if (waiting)
-      await tx.update(seatTasks).set({ status: "canceled" }).where(eq(seatTasks.id, waiting.id));
-    // Someone who was never invited is not in Claude, so there is nothing for an admin to do.
-    const done = await tx.$count(
-      seatTasks,
-      and(eq(seatTasks.accountId, account.id), notInArray(seatTasks.status, ["open", "canceled"])),
-    );
-    if (account.seat || done > 0)
-      await addTask(scope, {
-        accountId: account.id,
-        action: input.how,
-        fromSeat: account.seat,
-        dueOn: today,
-      });
-    await tx
-      .update(claudeAccounts)
-      .set({ status, goalSeat: null, renewalSeat: null })
-      .where(eq(claudeAccounts.id, account.id));
-    await tx
-      .update(seatRequests)
-      .set({ status: "declined" })
-      .where(and(eq(seatRequests.accountId, account.id), eq(seatRequests.status, "waiting")));
-    if (input.how === "remove" && membership)
-      await tx
-        .update(memberships)
-        .set({ endsAt: new Date() })
-        .where(eq(memberships.id, membership.id));
-    await audit(scope, {
-      action: `member.${input.how}`,
-      target: account.id,
-      before: { status: account.status, seat: account.seat, goalSeat: account.goalSeat },
-      after: { status, canceledBills: canceled.map((b) => b.code) },
-    });
-    return { status } as const;
+    const found = await lockAccount(scope, input.accountId);
+    authorize(ctx.viewer, "manageMember", found.target);
+    return leaveSeat(scope, found, input.how);
   });
+}
+
+/** Suspending keeps the person on the team. Removing ends that too. Neither refunds this month. */
+export async function leaveSeat(
+  scope: Scope,
+  { account, membership }: Pick<Found, "account" | "membership">,
+  how: "suspend" | "remove",
+) {
+  const { tx, today } = scope;
+  const status = how === "suspend" ? "suspended" : "removed";
+  if (account.status === "removed" || account.status === status) refuse("noActiveSeat");
+
+  // A transfer that is already moving is left alone. If it completes, planRefunds returns it.
+  const canceled = await tx
+    .update(bills)
+    .set({ status: "canceled" })
+    .where(and(eq(bills.accountId, account.id), eq(bills.status, "open")))
+    .returning({ code: bills.code });
+  const waiting = await openTask(tx, account.id);
+  if (waiting)
+    await tx.update(seatTasks).set({ status: "canceled" }).where(eq(seatTasks.id, waiting.id));
+  // Someone who was never invited is not in Claude, so there is nothing for an admin to do.
+  const done = await tx.$count(
+    seatTasks,
+    and(eq(seatTasks.accountId, account.id), notInArray(seatTasks.status, ["open", "canceled"])),
+  );
+  if (account.seat || done > 0)
+    await addTask(scope, {
+      accountId: account.id,
+      action: how,
+      fromSeat: account.seat,
+      dueOn: today,
+    });
+  await tx
+    .update(claudeAccounts)
+    .set({ status, goalSeat: null, renewalSeat: null, renewalSeatFrom: null })
+    .where(eq(claudeAccounts.id, account.id));
+  await tx
+    .update(seatRequests)
+    .set({ status: "declined" })
+    .where(and(eq(seatRequests.accountId, account.id), eq(seatRequests.status, "waiting")));
+  if (how === "remove" && membership)
+    await tx
+      .update(memberships)
+      .set({ endsAt: new Date() })
+      .where(eq(memberships.id, membership.id));
+  await audit(scope, {
+    action: `member.${how}`,
+    target: account.id,
+    before: { status: account.status, seat: account.seat, goalSeat: account.goalSeat },
+    after: { status, canceledBills: canceled.map((b) => b.code) },
+  });
+  return { status } as const;
 }
 
 /** Lets an admin start on a seat before it is paid. The bill stays open and is still collected. */

@@ -12,6 +12,7 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "bun test",
     "smoke": "scripts/smoke.sh",
+    "billing:daily": "bun ./commands/billing-daily",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "bun ./commands/migrate",
     "db:seed": "bun ./commands/seed",

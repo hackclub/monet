@@ -20,7 +20,7 @@ type Found = Awaited<ReturnType<typeof lockAccount>>;
 async function handOverBills({ tx, today }: Scope, accountId: string, payerId: string) {
   const moved = await tx
     .update(bills)
-    .set({ payerId, billedOn: today })
+    .set({ payerId, billedOn: today, hold: null, finalNoticeOn: null })
     .where(and(eq(bills.accountId, accountId), eq(bills.status, "open")))
     .returning();
   for (const bill of moved)

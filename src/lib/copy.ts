@@ -93,6 +93,11 @@ export const copy = {
   },
   billKind: { renewal: "Renewal", upgrade: "Upgrade", new_seat: "New seat" },
   billStatus: { open: "Not paid", charging: "HCB is reviewing", paid: "Paid" },
+  hold: {
+    no_source: "No HCB organization to charge",
+    autopay_off: "Autopay is off",
+    over_cap: "Over your monthly limit",
+  },
   answer: { accept: "Accept", decline: "Decline", accepted: "Accepted", declined: "Declined" },
   overview: {
     addMember: "Add member",
@@ -283,6 +288,8 @@ export const copy = {
       "move.ask": (who: string, about: string) => `${who} asked to move ${about}`,
       "move.decline": (who: string, about: string) => `${who} declined to move ${about}`,
       "seat.change": (who: string, about: string) => `${who} changed the seat for ${about}`,
+      "seat.renew": (_who: string, about: string) => `${about} moved to a smaller seat at renewal`,
+      "billing.daily": (who: string) => `${who} ran the daily billing`,
       "seat.ask": (who: string) => `${who} asked for a different seat`,
       "seat.accepted": (who: string, about: string) => `${who} accepted the seat ${about} wanted`,
       "seat.declined": (who: string, about: string) => `${who} declined the seat ${about} wanted`,
@@ -298,6 +305,11 @@ export const copy = {
     messages: {
       bill: "a bill",
       reminder: "a reminder to pay",
+      renewal: "the renewal bill",
+      charge_failed: "a charge that failed",
+      charge_held: "a bill that cannot be charged",
+      final_notice: "a final notice",
+      suspended: "a seat that was suspended",
       team_move: "a team move to accept",
       seat_request: "a seat request to answer",
       mcp_approved: "their server was approved",

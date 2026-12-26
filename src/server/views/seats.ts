@@ -172,6 +172,7 @@ export async function billViews({ db }: ViewContext, where: SQL | undefined, lim
     seat: bill.seat,
     cents: bill.amountCents,
     status: bill.status as "open" | "charging" | "paid",
+    hold: bill.status === "open" ? bill.hold : null,
     on: bill.billedOn,
     name,
     payer,

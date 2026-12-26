@@ -59,6 +59,8 @@ export const claudeAccounts = pgTable(
     goalSeat: seat("goal_seat"),
     /** A downgrade waiting for renewal. */
     renewalSeat: seat("renewal_seat"),
+    /** The renewal it waits for. Asked on renewal day itself, that is the next one. */
+    renewalSeatFrom: date("renewal_seat_from"),
     lastSeenInCsvAt: timestamp("last_seen_in_csv_at", { withTimezone: true }),
     createdAt: createdAt(),
   },
@@ -240,6 +242,9 @@ export const bills = pgTable(
       .default("open"),
     /** The day the payer was last told this amount. */
     billedOn: date("billed_on").notNull(),
+    /** Why the daily job could not charge it, so the payer has to act. */
+    hold: text("hold", { enum: ["no_source", "autopay_off", "over_cap"] }),
+    finalNoticeOn: date("final_notice_on"),
     seatTaskId: text("seat_task_id").references(() => seatTasks.id),
     createdAt: createdAt(),
   },
@@ -267,6 +272,10 @@ export const paymentBatches = pgTable(
       .references(() => fundingSources.id),
     kind: kind(),
     role: text("role", { enum: ["first", "backup"] }).notNull(),
+    /** The billing day it was charged on. Nothing is tried twice in one day. */
+    chargedOn: date("charged_on")
+      .notNull()
+      .default(sql`current_date`),
     amountCents: integer("amount_cents").notNull(),
     status: text("status", { enum: ["pending", "unknown", "completed", "failed"] }).notNull(),
     createdAt: createdAt(),

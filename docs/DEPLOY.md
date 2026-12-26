@@ -45,6 +45,10 @@ Then add `https://<domain>/api/auth/callback/hackclub` as the redirect URI of th
 - Signing in lands on the overview, with the "Dry run" badge at the top.
 - The log has no line starting with "Monet refused to start" or "Monet could not update its database".
 
+### 6. Add the daily job
+
+Add a scheduled job that runs `bun run billing:daily` in the app's image at 15:00 UTC, with the same variables as the app and overlapping runs forbidden. It prints one line with what it did. Running it again on the same day changes nothing, so it is safe to retry.
+
 ## Everyday
 
 - **Release:** merge a passing pull request into `main`. The new version takes traffic once its health check passes.
@@ -58,5 +62,3 @@ Then add `https://<domain>/api/auth/callback/hackclub` as the redirect URI of th
 - [ ] Set up the session revoker webhook in Hack Club Auth
 - [ ] Get the entitlements exposed to the production app, then remove `TEMPORARY_ROLES`
 - [ ] Move to the final domain. Change `BETTER_AUTH_URL` and the redirect URI together
-
-After build step 7, add a daily job that runs `bun run billing:daily` in the app's image at 15:00 UTC, with overlapping runs forbidden.

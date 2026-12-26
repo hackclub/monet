@@ -129,7 +129,9 @@ export function BillRow({ bill }: { bill: BillView }) {
     <>
       <RowText title={copy.overview.bill(copy.billKind[bill.kind], bill.name)}>
         <span>{copy.billingPage.sent(bill.code, bill.on)}</span>
-        {bill.status !== "paid" && <Flag>{copy.billStatus[bill.status]}</Flag>}
+        {bill.status !== "paid" && (
+          <Flag>{bill.hold ? copy.hold[bill.hold] : copy.billStatus[bill.status]}</Flag>
+        )}
       </RowText>
       <span className="text-kumo-subtle tabular-nums">{formatCents(bill.cents)}</span>
     </>

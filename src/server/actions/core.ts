@@ -20,8 +20,12 @@ import {
 } from "~/server/db/schema";
 
 export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
-export type ActionContext = { db: Db; viewer: Viewer; today: string; via: "web" | "mcp" };
+export type ActionContext = { db: Db; viewer: Viewer; today: string; via: "web" | "mcp" | "job" };
 export type Scope = Omit<ActionContext, "db"> & { tx: Tx };
+
+/** Nobody. It has no permissions, and the audit log leaves out who it was. */
+const JOB: Viewer = { id: "job", personId: "job", name: "job", role: "member" };
+export const jobScope = (tx: Tx, today: string): Scope => ({ tx, today, viewer: JOB, via: "job" });
 
 /** Every change runs in one transaction with its audit entry, so neither exists without the other. */
 export const inTransaction = <T>(
@@ -36,7 +40,9 @@ export function refuse(name: ErrorName, code: "CONFLICT" | "NOT_FOUND" = "CONFLI
 
 type Change = { action: string; target: string; before?: unknown; after?: unknown };
 export async function audit({ tx, viewer, via }: Scope, change: Change) {
-  await tx.insert(auditLog).values({ ...change, actorId: viewer.personId, via });
+  await tx
+    .insert(auditLog)
+    .values({ ...change, actorId: via === "job" ? null : viewer.personId, via });
 }
 
 type Message = {

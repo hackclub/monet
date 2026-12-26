@@ -104,6 +104,41 @@ export function planRenewalBills(
   return changes;
 }
 
+/** The seat each bill pays for. */
+export type SeatBill = Bill & { seat: Seat };
+
+/**
+ * Renewals that slipped through because the seat was paid for after the last run of a cycle, or
+ * while HCB was still reviewing it. `ended` and `current` are the bills of the cycle that just ended
+ * and of the one that started. Only people who already had a seat before that belong in `accounts`.
+ *
+ * It compares seats, not money, so a later price change never bills anyone for the past.
+ */
+export function planMissedRenewals(
+  accounts: Account[],
+  ended: SeatBill[],
+  current: SeatBill[],
+  prices: Prices = SEAT_CENTS,
+) {
+  const missed: { accountId: string; payerId: string; seat: Seat; cents: number }[] = [];
+  const kept = (list: SeatBill[], id: string, kind: BillKind) =>
+    list.filter((b) => b.accountId === id && b.kind === kind && b.status !== "canceled");
+  for (const { id, payerId, status, goalSeat, seat: now } of accounts) {
+    if (!HOLDS_A_PAID_SEAT.has(status)) continue;
+    // A seat that started after the renewal was paid for up to the next one.
+    if (kept(current, id, "new_seat").length > 0) continue;
+    const seat = kept(current, id, "upgrade").length > 0 ? "standard" : (goalSeat ?? now);
+    if (!seat) continue;
+    const covered = kept(ended, id, "renewal").reduce(
+      (most, b) => Math.max(most, prices[b.seat]),
+      0,
+    );
+    const cents = prices[seat] - covered;
+    if (cents > 0) missed.push({ accountId: id, payerId, seat, cents });
+  }
+  return missed;
+}
+
 /** One message for each payer, with everything they owe added up. */
 export function billNotices(bills: Bill[]) {
   const notices = new Map<string, { payerId: string; cents: number; billIds: string[] }>();
