@@ -43,6 +43,11 @@ export const copy = {
     notTheirSource: "That HCB organization belongs to someone else.",
     nothingToPay: "This person has no unpaid bill.",
     remindedToday: "They already got a reminder today.",
+    planBeingPaid: "Months ahead are being paid for right now. Try again once that finishes.",
+    planRunning: "This seat is already paid for months ahead.",
+    planLocksSeat: "This seat is paid for months ahead, so it cannot get smaller until that ends.",
+    upgradeFirst: "Pay for the upgrade first, or undo it.",
+    onlyOwnDonation: "A monthly donation can only pay for your own seat.",
     ownRefund: "Someone else has to approve a refund that goes to you.",
   },
   topbar: {
@@ -91,8 +96,13 @@ export const copy = {
     suspended: "Suspended",
     removed: "Removed",
   },
-  billKind: { renewal: "Renewal", upgrade: "Upgrade", new_seat: "New seat" },
+  billKind: { renewal: "Renewal", upgrade: "Upgrade", new_seat: "New seat", plan: "Months ahead" },
   billStatus: { open: "Not paid", charging: "HCB is reviewing", paid: "Paid" },
+  hold: {
+    no_source: "No HCB organization to charge",
+    autopay_off: "Autopay is off",
+    over_cap: "Over your monthly limit",
+  },
   answer: { accept: "Accept", decline: "Decline", accepted: "Accepted", declined: "Declined" },
   overview: {
     addMember: "Add member",
@@ -117,6 +127,10 @@ export const copy = {
     remove: "Remove",
     switchesTo: (seat: string, day: string) => `${seat} from ${formatDay(day)}`,
     upgrading: "Upgrade not paid yet",
+    plan: "Change how it is paid",
+    paidUntil: (day: string) => `Paid until ${formatLongDay(day)}`,
+    openPlan: (months: number) => `${months} months ahead, not paid yet`,
+    donation: { active: "Monthly donation", waiting: "Monthly donation not started" },
   },
   add: {
     title: "Add member",
@@ -153,6 +167,28 @@ export const copy = {
       scheduled: "The seat changes at renewal",
       undone: "The seat stays as it is",
     },
+  },
+  plan: {
+    title: (name: string) => `How ${name}'s seat is paid`,
+    description:
+      "Changing the seat or who pays starts this over. Money for months that are not used goes back once an operator approves it.",
+    legend: "Pay",
+    eachMonth: "Each month",
+    eachMonthDetail: (cents: number) => `${formatCents(cents)} before each renewal`,
+    months: (months: number) => `${months} months ahead`,
+    monthsDetail: (cents: number) =>
+      `${formatCents(cents)} now, with no discount. The seat cannot get smaller until it ends`,
+    donation: "Monthly donation",
+    donationDetail: (cents: number) =>
+      `${formatCents(cents)} a month from your own card, through HCB. The link comes when Monet goes live`,
+    submit: "Save",
+    pay: (cents: number) => `Pay ${formatCents(cents)}`,
+    done: (how: string | number) =>
+      typeof how === "number"
+        ? `The bill for ${how} months is ready`
+        : how === "donation"
+          ? "Saved. Your donation link comes when Monet goes live"
+          : "Saved. If you started a monthly donation, stop it in HCB too",
   },
   payer: {
     title: (name: string) => `Who pays for ${name}`,
@@ -283,11 +319,15 @@ export const copy = {
       "move.ask": (who: string, about: string) => `${who} asked to move ${about}`,
       "move.decline": (who: string, about: string) => `${who} declined to move ${about}`,
       "seat.change": (who: string, about: string) => `${who} changed the seat for ${about}`,
+      "seat.renew": (_who: string, about: string) => `${about} moved to a smaller seat at renewal`,
+      "billing.daily": (who: string) => `${who} ran the daily billing`,
       "seat.ask": (who: string) => `${who} asked for a different seat`,
       "seat.accepted": (who: string, about: string) => `${who} accepted the seat ${about} wanted`,
       "seat.declined": (who: string, about: string) => `${who} declined the seat ${about} wanted`,
       "bill.override": (who: string, about: string) =>
         `${who} let ${about} start before the bill was paid`,
+      "plan.change": (who: string, about: string) => `${who} changed how ${about} is paid for`,
+      "donation.count": (_who: string, about: string) => `A monthly donation paid for ${about}`,
       "refund.approve": (who: string) => `${who} approved a refund`,
       "prices.change": (who: string) => `${who} changed the seat prices`,
       "source.change": (who: string) => `${who} changed a funding source`,
@@ -298,6 +338,11 @@ export const copy = {
     messages: {
       bill: "a bill",
       reminder: "a reminder to pay",
+      renewal: "the renewal bill",
+      charge_failed: "a charge that failed",
+      charge_held: "a bill that cannot be charged",
+      final_notice: "a final notice",
+      suspended: "a seat that was suspended",
       team_move: "a team move to accept",
       seat_request: "a seat request to answer",
       mcp_approved: "their server was approved",

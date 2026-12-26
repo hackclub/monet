@@ -4,6 +4,7 @@ import { DotsThreeIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 
 import { ActionDialog, type DialogControl } from "~/components/action-dialog";
+import { canChoosePlan, PlanDialog } from "~/components/plan-dialog";
 import { useChange } from "~/components/use-change";
 import { copy } from "~/lib/copy";
 import type { Seat } from "~/lib/seats";
@@ -11,11 +12,11 @@ import type { Choices } from "~/server/views/pages";
 import type { PriceView, SeatView } from "~/server/views/seats";
 import { api } from "~/trpc/react";
 
-type Which = "seat" | "payer" | "move" | "suspend" | "remove";
-type Props = { seat: SeatView; options: Choices; operator?: boolean };
+type Which = "seat" | "plan" | "payer" | "move" | "suspend" | "remove";
+type Props = { seat: SeatView; options: Choices; me: string; operator?: boolean };
 
 /** Everything a sponsor or operator can do with one seat. */
-export function SeatMenu({ seat, options, operator = false }: Props) {
+export function SeatMenu({ seat, options, me, operator = false }: Props) {
   // The count gives each opening a fresh form, and still lets the dialog animate closed.
   const [state, setState] = useState<{ which: Which | null; count: number }>({
     which: null,
@@ -29,6 +30,7 @@ export function SeatMenu({ seat, options, operator = false }: Props) {
   });
   const holdsSeat = ["active", "invited", "queued"].includes(seat.status);
   const { key: seatKey, ...seatDialog } = control("seat");
+  const { key: planKey, ...planDialog } = control("plan");
   const { key: payerKey, ...payerDialog } = control("payer");
   const { key: moveKey, ...moveDialog } = control("move");
   const { key: suspendKey, ...suspendDialog } = control("suspend");
@@ -53,6 +55,9 @@ export function SeatMenu({ seat, options, operator = false }: Props) {
           {holdsSeat && (
             <DropdownMenu.Item onClick={show("seat")}>{copy.seatMenu.seat}</DropdownMenu.Item>
           )}
+          {canChoosePlan(seat, me) && (
+            <DropdownMenu.Item onClick={show("plan")}>{copy.seatMenu.plan}</DropdownMenu.Item>
+          )}
           <DropdownMenu.Item onClick={show("payer")}>{copy.seatMenu.payer}</DropdownMenu.Item>
           <DropdownMenu.Item onClick={show("move")}>{copy.seatMenu.move}</DropdownMenu.Item>
           <DropdownMenu.Separator />
@@ -65,6 +70,7 @@ export function SeatMenu({ seat, options, operator = false }: Props) {
         </DropdownMenu.Content>
       </DropdownMenu>
       <ChangeSeatDialog key={seatKey} {...seatDialog} seat={seat} prices={options.prices} />
+      <PlanDialog key={planKey} {...planDialog} seat={seat} prices={options.prices} />
       <PayerDialog key={payerKey} {...payerDialog} seat={seat} options={options} />
       <MoveDialog key={moveKey} {...moveDialog} seat={seat} options={options} operator={operator} />
       <SuspendDialog key={suspendKey} {...suspendDialog} seat={seat} />

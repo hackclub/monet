@@ -17,6 +17,12 @@ export async function createDatabase(label: string) {
   const db: Db = drizzle(sql, { schema });
   return {
     db,
+    /** Empties every table. The audit log refuses this, so its trigger is off while it runs. */
+    truncate: () =>
+      sql.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`truncate people, cycles, audit_log, outbox, settings cascade`;
+      }),
     async drop() {
       await sql.end();
       await admin.unsafe(`DROP DATABASE IF EXISTS ${name}`);

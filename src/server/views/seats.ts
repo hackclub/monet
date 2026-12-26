@@ -1,5 +1,5 @@
 // What the pages show about seats and bills. Reads only: every change goes through ~/server/actions.
-import { and, asc, desc, eq, inArray, isNull, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
 import { atLeast } from "~/lib/roles";
@@ -7,8 +7,10 @@ import { planRenewalBills, seatAtRenewal, type Bill } from "~/lib/billing/bills"
 import { cycleOn, fullDaysLeft, scheduleFor, type StepId } from "~/lib/billing/calendar";
 import { firstSource } from "~/lib/billing/charges";
 import { proratedCents } from "~/lib/billing/prices";
+import { planCredits, type PlanMonths } from "~/lib/billing/plans";
 import type { Refund } from "~/lib/billing/refunds";
 import { readPrices } from "~/server/actions/core";
+import { readPlans } from "~/server/actions/plans";
 import type { Context, Viewer } from "~/server/api/trpc";
 import {
   bills,
@@ -16,6 +18,7 @@ import {
   cycles,
   fundingSources,
   memberships,
+  monthlyDonations,
   people,
   refunds,
   teams,
@@ -50,7 +53,7 @@ export async function seatViews({ db, today, viewer }: ViewContext, where?: SQL)
   const { renewsOn } = cycleOn(today);
   const accountIds = rows.map((row) => row.account.id);
   const payerIds = [...new Set(rows.map((row) => row.membership.payerId))];
-  const [prices, billRows, refundRows, sources] = await Promise.all([
+  const [prices, billRows, refundRows, sources, plans, monthly] = await Promise.all([
     readPrices(db),
     db
       .select({ bill: bills })
@@ -63,11 +66,20 @@ export async function seatViews({ db, today, viewer }: ViewContext, where?: SQL)
       .innerJoin(bills, eq(bills.id, refunds.billId))
       .where(inArray(bills.accountId, accountIds)),
     db.select().from(fundingSources).where(inArray(fundingSources.personId, payerIds)),
+    readPlans(db, accountIds),
+    db
+      .select()
+      .from(monthlyDonations)
+      .where(
+        and(inArray(monthlyDonations.accountId, accountIds), ne(monthlyDonations.status, "ended")),
+      ),
   ]);
   const allRefunds: Refund[] = refundRows.map(({ refund }) => ({
     ...refund,
     cents: refund.amountCents,
   }));
+
+  const credits = planCredits(plans, renewsOn, prices);
 
   return rows.map(({ account, membership, name, team, sponsor, payer }) => {
     const { payerId } = membership;
@@ -76,12 +88,18 @@ export async function seatViews({ db, today, viewer }: ViewContext, where?: SQL)
     );
     const renewals = mine.filter((bill) => bill.kind === "renewal");
     // The same rule the billing job uses, so the page and the bill cannot disagree.
-    const plan = planRenewalBills([{ ...account, payerId }], renewals, allRefunds, prices);
+    const plan = planRenewalBills([{ ...account, payerId }], renewals, allRefunds, prices, credits);
     const open = renewals.find((bill) => bill.status === "open" && !plan.cancel.includes(bill.id));
     const owedCents = plan.create[0]?.cents ?? plan.amend[0]?.cents ?? open?.cents ?? 0;
     const midCycle = mine.find(
-      (bill) => bill.kind !== "renewal" && ["open", "charging"].includes(bill.status),
+      (bill) =>
+        (bill.kind === "upgrade" || bill.kind === "new_seat") &&
+        ["open", "charging"].includes(bill.status),
     );
+    const unpaidPlan = mine.find(
+      (bill) => bill.kind === "plan" && ["open", "charging"].includes(bill.status),
+    );
+    const donation = monthly.find((row) => row.accountId === account.id);
     const find = (test: (source: (typeof sources)[number]) => boolean) =>
       sources.find((source) => source.personId === payerId && test(source)) ?? null;
     const source = firstSource({
@@ -100,6 +118,11 @@ export async function seatViews({ db, today, viewer }: ViewContext, where?: SQL)
       seat: account.goalSeat ?? account.seat ?? midCycle?.seat ?? null,
       renewalSeat: account.renewalSeat,
       upgradeTo: midCycle?.kind === "upgrade" ? midCycle.seat : null,
+      /** Months ahead that are billed but not paid yet. */
+      openPlan: (unpaidPlan?.months ?? null) as PlanMonths | null,
+      /** The first renewal that months paid ahead do not cover. */
+      paidUntil: plans.find((p) => p.accountId === account.id && p.until > today)?.until ?? null,
+      donation: donation ? (donation.status as "waiting" | "active") : null,
       renews: seatAtRenewal({ ...account, payerId }) !== null,
       team: { id: team.id, name: team.name, sponsorId: team.sponsorId, sponsor },
       payer: { id: payerId, name: payer },
@@ -113,7 +136,8 @@ export async function seatViews({ db, today, viewer }: ViewContext, where?: SQL)
       owedCents,
       payment: renewals.some((bill) => bill.status === "charging")
         ? ("review" as const)
-        : owedCents === 0 && renewals.some((bill) => bill.status === "paid")
+        : owedCents === 0 &&
+            (credits.has(account.id) || renewals.some((bill) => bill.status === "paid"))
           ? ("paid" as const)
           : ("due" as const),
       chargesOn: schedule.primary,
@@ -172,6 +196,7 @@ export async function billViews({ db }: ViewContext, where: SQL | undefined, lim
     seat: bill.seat,
     cents: bill.amountCents,
     status: bill.status as "open" | "charging" | "paid",
+    hold: bill.status === "open" ? bill.hold : null,
     on: bill.billedOn,
     name,
     payer,

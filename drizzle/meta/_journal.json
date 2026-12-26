@@ -22,6 +22,20 @@
       "when": 1798233415263,
       "tag": "0002_mcp_requests",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798243383106,
+      "tag": "0003_daily_billing",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798243644443,
+      "tag": "0004_plans",
+      "breakpoints": true
     }
   ]
 }

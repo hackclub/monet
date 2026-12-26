@@ -59,6 +59,8 @@ export const claudeAccounts = pgTable(
     goalSeat: seat("goal_seat"),
     /** A downgrade waiting for renewal. */
     renewalSeat: seat("renewal_seat"),
+    /** The renewal it waits for. Asked on renewal day itself, that is the next one. */
+    renewalSeatFrom: date("renewal_seat_from"),
     lastSeenInCsvAt: timestamp("last_seen_in_csv_at", { withTimezone: true }),
     createdAt: createdAt(),
   },
@@ -215,7 +217,7 @@ const code = () =>
     .notNull()
     .unique()
     .default(sql`'CM-' || nextval('payment_code')`);
-const kind = () => text("kind", { enum: ["renewal", "upgrade", "new_seat"] }).notNull();
+const kind = () => text("kind", { enum: ["renewal", "upgrade", "new_seat", "plan"] }).notNull();
 
 export const bills = pgTable(
   "bills",
@@ -240,6 +242,12 @@ export const bills = pgTable(
       .default("open"),
     /** The day the payer was last told this amount. */
     billedOn: date("billed_on").notNull(),
+    /** Why the daily job could not charge it, so the payer has to act. */
+    hold: text("hold", { enum: ["no_source", "autopay_off", "over_cap"] }),
+    finalNoticeOn: date("final_notice_on"),
+    /** Only for a plan: how many renewals it pays for, and once paid, the first of them. */
+    months: integer("months"),
+    coversFrom: date("covers_from"),
     seatTaskId: text("seat_task_id").references(() => seatTasks.id),
     createdAt: createdAt(),
   },
@@ -251,6 +259,8 @@ export const bills = pgTable(
       .where(sql`${t.status} = 'open'`),
     check("bills_amount", sql`${t.amountCents} >= 0`),
     check("bills_code", sql`${t.code} like 'CM-%'`),
+    check("bills_plan", sql`(${t.kind} = 'plan') = (${t.months} is not null)`),
+    check("bills_plan_months", sql`${t.months} in (6, 12)`),
   ],
 );
 
@@ -267,6 +277,10 @@ export const paymentBatches = pgTable(
       .references(() => fundingSources.id),
     kind: kind(),
     role: text("role", { enum: ["first", "backup"] }).notNull(),
+    /** The billing day it was charged on. Nothing is tried twice in one day. */
+    chargedOn: date("charged_on")
+      .notNull()
+      .default(sql`current_date`),
     amountCents: integer("amount_cents").notNull(),
     status: text("status", { enum: ["pending", "unknown", "completed", "failed"] }).notNull(),
     createdAt: createdAt(),
@@ -333,6 +347,54 @@ export const refunds = pgTable(
       sql`${t.status} in ('waiting', 'canceled') or ${t.approvedById} is not null`,
     ),
   ],
+);
+
+/** Someone paying for their own seat with HCB's monthly donations, on their own card. */
+export const monthlyDonations = pgTable(
+  "monthly_donations",
+  {
+    id: id(),
+    code: code(),
+    accountId: text("account_id")
+      .notNull()
+      .references(() => claudeAccounts.id),
+    payerId: text("payer_id")
+      .notNull()
+      .references(() => people.id),
+    amountCents: integer("amount_cents").notNull(),
+    status: text("status", { enum: ["waiting", "active", "ended"] })
+      .notNull()
+      .default("waiting"),
+    /** Learned from the first charge. It stays the same, even if the donor hides their name. */
+    hcbDonorId: text("hcb_donor_id").unique(),
+    lastPaidOn: date("last_paid_on"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("monthly_donations_one_idx")
+      .on(t.accountId)
+      .where(sql`${t.status} <> 'ended'`),
+    check("monthly_donations_amount", sql`${t.amountCents} > 0`),
+    check("monthly_donations_code", sql`${t.code} like 'CM-%'`),
+  ],
+);
+
+/** Each donation counts once. */
+export const donations = pgTable(
+  "donations",
+  {
+    hcbDonationId: text("hcb_donation_id").primaryKey(),
+    monthlyId: text("monthly_id")
+      .notNull()
+      .references(() => monthlyDonations.id),
+    billId: text("bill_id")
+      .notNull()
+      .references(() => bills.id),
+    amountCents: integer("amount_cents").notNull(),
+    receivedOn: date("received_on").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [check("donations_amount", sql`${t.amountCents} > 0`)],
 );
 
 /** Servers people want for everyone. An owner adds the approved ones in Claude by hand. */

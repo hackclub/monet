@@ -6,6 +6,7 @@ import { useState } from "react";
 import { GlideList } from "~/components/glide-list";
 import { Flag, RowText } from "~/components/page";
 import { Reveal } from "~/components/reveal";
+import { canChoosePlan, PlanDialog } from "~/components/plan-dialog";
 import { ChangeSeatDialog } from "~/components/seat-menu";
 import { useChange } from "~/components/use-change";
 import { copy } from "~/lib/copy";
@@ -66,12 +67,20 @@ export function YourSeat({
   seat,
   prices,
   asks,
+  me,
 }: {
   seat: SeatView;
   prices: PriceView;
+  me: string;
   asks: boolean;
 }) {
-  const [state, setState] = useState({ open: false, count: 0 });
+  const [state, setState] = useState<{ which: "seat" | "plan" | null; count: number }>({
+    which: null,
+    count: 0,
+  });
+  const show = (which: "seat" | "plan") => () =>
+    setState(({ count }) => ({ which, count: count + 1 }));
+  const onClose = () => setState((old) => ({ ...old, which: null }));
   const kind = seat.seat;
   return (
     <section className="grid justify-items-start gap-1">
@@ -91,19 +100,37 @@ export function YourSeat({
       )}
       {seat.status !== "active" && <Flag>{copy.status[seat.status]}</Flag>}
       {seat.upgradeTo && <Flag>{copy.seatMenu.upgrading}</Flag>}
-      {seat.renews && (
-        <Button
-          size="sm"
-          className="mt-2"
-          onClick={() => setState(({ count }) => ({ open: true, count: count + 1 }))}
-        >
-          {copy.seatMenu.seat}
-        </Button>
+      {seat.paidUntil && (
+        <p className="text-kumo-subtle">{copy.seatMenu.paidUntil(seat.paidUntil)}</p>
       )}
+      {seat.donation === "active" && (
+        <p className="text-kumo-subtle">{copy.seatMenu.donation.active}</p>
+      )}
+      {seat.donation === "waiting" && <Flag>{copy.seatMenu.donation.waiting}</Flag>}
+      {seat.openPlan && <Flag>{copy.seatMenu.openPlan(seat.openPlan)}</Flag>}
+      {seat.renews && (
+        <div className="mt-2 flex flex-wrap gap-2">
+          <Button size="sm" onClick={show("seat")}>
+            {copy.seatMenu.seat}
+          </Button>
+          {canChoosePlan(seat, me) && (
+            <Button size="sm" onClick={show("plan")}>
+              {copy.seatMenu.plan}
+            </Button>
+          )}
+        </div>
+      )}
+      <PlanDialog
+        key={`plan${state.count}`}
+        open={state.which === "plan"}
+        onClose={onClose}
+        seat={seat}
+        prices={prices}
+      />
       <ChangeSeatDialog
-        key={state.count}
-        open={state.open}
-        onClose={() => setState((old) => ({ ...old, open: false }))}
+        key={`seat${state.count}`}
+        open={state.which === "seat"}
+        onClose={onClose}
         seat={seat}
         prices={prices}
         asks={asks}
@@ -129,7 +156,9 @@ export function BillRow({ bill }: { bill: BillView }) {
     <>
       <RowText title={copy.overview.bill(copy.billKind[bill.kind], bill.name)}>
         <span>{copy.billingPage.sent(bill.code, bill.on)}</span>
-        {bill.status !== "paid" && <Flag>{copy.billStatus[bill.status]}</Flag>}
+        {bill.status !== "paid" && (
+          <Flag>{bill.hold ? copy.hold[bill.hold] : copy.billStatus[bill.status]}</Flag>
+        )}
       </RowText>
       <span className="text-kumo-subtle tabular-nums">{formatCents(bill.cents)}</span>
     </>

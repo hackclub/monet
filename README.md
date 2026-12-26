@@ -15,6 +15,10 @@ bun dev
 
 Open http://localhost:3000. To fill an empty local database with invented teams, run `bun run db:seed`. The database is brought up to date when the server starts. From another machine, tunnel first: `ssh -L 3000:127.0.0.1:3000 <host>`.
 
+## Daily billing
+
+`bun run billing:daily` does one day of billing: it sends bills, starts charges, warns people, suspends unpaid seats and lists refunds. Everything it would send is written down as a dry run. With a local database, `--date 2027-01-15` pretends it is another day.
+
 ## Sign-in
 
 Monet only signs people in with Hack Club Auth. Create an app at https://auth.hackclub.com with:

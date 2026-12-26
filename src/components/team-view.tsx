@@ -76,7 +76,7 @@ export function TeamView({ data }: { data: TeamData }) {
                       <SeatDetail seat={seat} renewsOn={renewsOn} />
                       {seat.payer.id !== me && <span>{copy.teamPage.selfPays}</span>}
                     </RowText>
-                    <SeatMenu seat={seat} options={options} />
+                    <SeatMenu seat={seat} options={options} me={me} />
                     <span className="w-16 text-right text-kumo-subtle tabular-nums">
                       {price(seat) > 0 && formatCents(price(seat))}
                     </span>

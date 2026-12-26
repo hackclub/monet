@@ -22,7 +22,7 @@ export type Account = {
   renewalSeat: Seat | null;
 };
 
-export type BillKind = "renewal" | "upgrade" | "new_seat";
+export type BillKind = "renewal" | "upgrade" | "new_seat" | "plan";
 /** `charging` means HCB may already be moving the money, so the bill must not change. */
 export type BillStatus = "open" | "charging" | "paid" | "canceled";
 
@@ -71,6 +71,8 @@ export function planRenewalBills(
   cycleBills: Bill[],
   refunds: Refund[] = [],
   prices: Prices = SEAT_CENTS,
+  /** What a plan paid ahead takes off each account's renewal. */
+  credits: ReadonlyMap<string, number> = new Map(),
 ): RenewalChanges {
   const changes: RenewalChanges = { create: [], amend: [], cancel: [] };
   const byId = new Map(accounts.map((account) => [account.id, account]));
@@ -87,7 +89,7 @@ export function planRenewalBills(
       .filter((b) => b.status !== "open")
       .reduce((sum, b) => sum + b.cents - sentBack(b.id), 0);
     // After an upgrade, someone who already paid for Standard owes only the difference.
-    const owed = seat ? prices[seat] - settled : 0;
+    const owed = seat ? prices[seat] - (credits.get(account.id) ?? 0) - settled : 0;
     const [open, ...extra] = mine.filter((b) => b.status === "open");
     changes.cancel.push(...extra.map((b) => b.id));
     const { id: accountId, payerId } = account;
@@ -102,6 +104,42 @@ export function planRenewalBills(
   for (const bill of renewals)
     if (bill.status === "open" && !byId.has(bill.accountId)) changes.cancel.push(bill.id);
   return changes;
+}
+
+/** The seat each bill pays for. */
+export type SeatBill = Bill & { seat: Seat };
+
+/**
+ * Renewals that slipped through because the seat was paid for after the last run of a cycle, or
+ * while HCB was still reviewing it. `ended` and `current` are the bills of the cycle that just ended
+ * and of the one that started. Only people who already had a seat before that belong in `accounts`.
+ *
+ * It compares seats, not money, so a later price change never bills anyone for the past.
+ */
+export function planMissedRenewals(
+  accounts: Account[],
+  ended: SeatBill[],
+  current: SeatBill[],
+  prices: Prices = SEAT_CENTS,
+  credits: ReadonlyMap<string, number> = new Map(),
+) {
+  const missed: { accountId: string; payerId: string; seat: Seat; cents: number }[] = [];
+  const kept = (list: SeatBill[], id: string, kind: BillKind) =>
+    list.filter((b) => b.accountId === id && b.kind === kind && b.status !== "canceled");
+  for (const { id, payerId, status, goalSeat, seat: now } of accounts) {
+    if (!HOLDS_A_PAID_SEAT.has(status)) continue;
+    // A seat that started after the renewal was paid for up to the next one.
+    if (kept(current, id, "new_seat").length > 0) continue;
+    const seat = kept(current, id, "upgrade").length > 0 ? "standard" : (goalSeat ?? now);
+    if (!seat) continue;
+    const covered = kept(ended, id, "renewal").reduce(
+      (most, b) => Math.max(most, prices[b.seat]),
+      credits.get(id) ?? 0,
+    );
+    const cents = prices[seat] - covered;
+    if (cents > 0) missed.push({ accountId: id, payerId, seat, cents });
+  }
+  return missed;
 }
 
 /** One message for each payer, with everything they owe added up. */
@@ -129,13 +167,16 @@ export function finalNotices(bills: Bill[], personOf: (accountId: string) => str
 
 /**
  * Who loses what if nothing more is paid. A transfer HCB is still reviewing counts against nobody.
- * Someone who paid for Standard but not for their upgrade keeps Standard.
+ * Someone who paid for Standard, or paid ahead for it, but not for their upgrade keeps Standard.
  */
-export function unpaidAccounts(cycleBills: Bill[]) {
+export function unpaidAccounts(cycleBills: Bill[], prepaid: Iterable<string> = []) {
   const renewals = cycleBills.filter((b) => b.kind === "renewal");
-  const covered = new Set(
-    renewals.filter((b) => b.status === "paid" || b.status === "charging").map((b) => b.accountId),
-  );
+  const covered = new Set([
+    ...prepaid,
+    ...renewals
+      .filter((b) => b.status === "paid" || b.status === "charging")
+      .map((b) => b.accountId),
+  ]);
   const open = new Set(renewals.filter((b) => b.status === "open").map((b) => b.accountId));
   return {
     suspend: [...open].filter((id) => !covered.has(id)),

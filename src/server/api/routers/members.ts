@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { PLAN_MONTHS } from "~/lib/billing/plans";
+import { setPlan } from "~/server/actions/plans";
 import { addMember, answerSeatRequest, changeSeat, endSeat } from "~/server/actions/seats";
 import { answerMove, moveMember, remind, setPayer } from "~/server/actions/teams";
 import { createTRPCRouter, signedInProcedure } from "~/server/api/trpc";
@@ -37,6 +39,14 @@ export const membersRouter = createTRPCRouter({
   setPayer: signedInProcedure
     .input(z.object({ accountId: id, payer, sourceId: id.optional() }))
     .mutation(({ ctx, input }) => setPayer(ctx, input)),
+  setPlan: signedInProcedure
+    .input(
+      z.object({
+        accountId: id,
+        how: z.union([z.enum(["each_month", "donation"]), z.literal(PLAN_MONTHS)]),
+      }),
+    )
+    .mutation(({ ctx, input }) => setPlan(ctx, input)),
   move: signedInProcedure
     .input(z.object({ accountId: id, toTeamId: id }))
     .mutation(({ ctx, input }) => moveMember(ctx, input)),

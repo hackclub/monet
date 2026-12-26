@@ -54,6 +54,14 @@ echo "ok: pages and styles load, and the overview needs sign-in"
 docker exec "$id-app" bun run db:migrate >/dev/null || fail "the migrate command did not run"
 echo "ok: the migrate command runs twice safely"
 
+for _ in 1 2; do
+  docker exec "$id-app" bun run billing:daily | grep -q '"dryRun":true' || fail "the daily billing did not run"
+done
+if docker exec "$id-app" bun run billing:daily --date 2027-01-12 >/dev/null 2>&1; then
+  fail "the daily billing took a made-up date outside development"
+fi
+echo "ok: the daily billing runs, and only on the real date"
+
 if docker run --rm --network "$id" "${settings[@]}" -e LIVE_HCB=true "$image" >/dev/null 2>&1; then
   fail "started with a live flag on"
 fi

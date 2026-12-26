@@ -32,6 +32,8 @@ type Input = {
   today: string;
   renewsOn: string;
   prices?: Prices;
+  /** What a plan paid ahead takes off each account's renewal. */
+  credits?: ReadonlyMap<string, number>;
 };
 
 /**
@@ -73,7 +75,7 @@ export function planRefunds(input: Input): { create: NewRefund[]; cancel: string
 
   const paid = cycleBills.filter((bill) => bill.status === "paid");
   for (const bill of paid)
-    if (bill.kind !== "renewal")
+    if (bill.kind === "upgrade" || bill.kind === "new_seat")
       settle([bill], undelivered.has(bill.id) ? bill.cents : 0, "never_delivered");
 
   // From renewal day, Claude has been paid for these seats.
@@ -85,7 +87,8 @@ export function planRefunds(input: Input): { create: NewRefund[]; cancel: string
   for (const [accountId, bills] of renewals) {
     const seat = seats.get(accountId) ?? null;
     const total = bills.reduce((sum, bill) => sum + bill.cents, 0);
-    const extra = Math.max(0, total - (seat ? prices[seat] : 0));
+    const needed = seat ? Math.max(0, prices[seat] - (input.credits?.get(accountId) ?? 0)) : 0;
+    const extra = Math.max(0, total - needed);
     settle(bills, extra, seat ? "smaller_seat" : "not_renewing");
   }
   return { create, cancel };
