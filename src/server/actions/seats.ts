@@ -1,12 +1,14 @@
-import { and, eq, inArray, notInArray, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, notExists, notInArray, sql } from "drizzle-orm";
 
 import { proratedCents } from "~/lib/billing/prices";
+import type { ClaudeMember } from "~/lib/claude-list";
 import { SEAT_LIMIT, type Seat } from "~/lib/seats";
 import { authorize } from "~/server/api/trpc";
 import type { Db } from "~/server/db";
 import {
   bills,
   claudeAccounts,
+  claudeMembers,
   memberships,
   people,
   seatRequests,
@@ -41,26 +43,36 @@ export const holdsSeat = (account: Account) =>
 
 /**
  * Seats that are used or promised. Someone being suspended or removed still counts until an admin
- * has done it in Claude.
+ * has done it in Claude. So does everyone with a seat in Claude whom Monet does not know.
  */
-export function countTakenSeats(tx: Tx | Db) {
+export async function countTakenSeats(tx: Tx | Db) {
   const leaving = tx
     .select({ id: seatTasks.accountId })
     .from(seatTasks)
     .where(and(eq(seatTasks.status, "open"), inArray(seatTasks.action, ["suspend", "remove"])));
-  return tx.$count(
+  const known = await tx.$count(
     claudeAccounts,
     sql`${inArray(claudeAccounts.status, ["awaiting_payment", ...HOLDS_SEAT])} or ${inArray(claudeAccounts.id, leaving)}`,
   );
+  return known + (await tx.$count(claudeMembers, isUnknown(tx)));
 }
 
-/** Refuses the 151st seat. One caller at a time, so two people cannot both take the last one. */
-async function claimSeat(tx: Tx) {
-  await tx.execute(sql`select pg_advisory_xact_lock(${SEATS_LOCK})`);
-  if ((await countTakenSeats(tx)) >= SEAT_LIMIT) refuse("noFreeSeats");
-}
+/** Has a seat in Claude, but nobody has put them on a team in Monet. */
+export const isUnknown = (tx: Tx | Db) =>
+  and(
+    isNotNull(claudeMembers.seat),
+    notExists(
+      tx
+        .select({ id: claudeAccounts.id })
+        .from(claudeAccounts)
+        .where(eq(claudeAccounts.claudeEmail, claudeMembers.email)),
+    ),
+  );
 
-async function openTask(tx: Tx, accountId: string) {
+/** One caller at a time, so two people cannot both take the last seat. */
+const lockSeats = (tx: Tx) => tx.execute(sql`select pg_advisory_xact_lock(${SEATS_LOCK})`);
+
+export async function openTask(tx: Tx, accountId: string) {
   const [task] = await tx
     .select()
     .from(seatTasks)
@@ -68,7 +80,7 @@ async function openTask(tx: Tx, accountId: string) {
   return task;
 }
 
-async function addTask({ tx, today }: Scope, task: typeof seatTasks.$inferInsert) {
+export async function addTask({ tx, today }: Scope, task: typeof seatTasks.$inferInsert) {
   const [created] = await tx.insert(seatTasks).values(task).returning();
   const { id, accountId, action, fromSeat, toSeat } = created!;
   await enqueue(tx, {
@@ -173,19 +185,122 @@ export type AddMember = {
   teamId?: string;
 };
 
+/** Puts someone who already has a seat in Claude on a team. They start paying at the next renewal. */
+async function adopt(
+  scope: Scope,
+  member: ClaudeMember,
+  to: {
+    team: { id: string; sponsorId: string };
+    payer: "sponsor" | "member";
+    /** Left out when an admin does it. The sponsor is asked for it afterwards. */
+    purpose?: string | null;
+    /** Only for the viewer's own seat. */
+    personId?: string;
+    name?: string;
+  },
+) {
+  const { tx } = scope;
+  let { personId } = to;
+  if (!personId) {
+    const name = to.name?.trim() || member.name || member.email;
+    const [person] = await tx.insert(people).values({ name }).returning();
+    personId = person!.id;
+  }
+  const payerId = to.payer === "sponsor" ? to.team.sponsorId : personId;
+  const [account] = await tx
+    .insert(claudeAccounts)
+    .values({
+      personId,
+      claudeEmail: member.email,
+      status: member.status === "active" ? "active" : "invited",
+      seat: member.seat,
+    })
+    .returning();
+  await tx.insert(memberships).values({
+    teamId: to.team.id,
+    accountId: account!.id,
+    payerId,
+    purpose: to.purpose,
+  });
+  await audit(scope, {
+    action: "member.adopt",
+    target: account!.id,
+    after: { teamId: to.team.id, payerId, seat: member.seat, purpose: to.purpose },
+  });
+  return account!;
+}
+
+/** Admins do this for people whose sponsor has not added them. */
+export function adoptMembers(
+  ctx: ActionContext,
+  input: { emails: string[]; teamId: string; payer: "sponsor" | "member" },
+) {
+  return inTransaction(ctx, async (scope) => {
+    const { tx } = scope;
+    authorize(ctx.viewer, "workQueue");
+    const team = await findTeam(tx, input.teamId);
+    await lockSeats(tx);
+    const emails = [...new Set(input.emails)];
+    const found = await tx
+      .select()
+      .from(claudeMembers)
+      .where(and(inArray(claudeMembers.email, emails), isUnknown(tx)));
+    if (found.length !== emails.length) refuse("alreadyAdopted");
+    for (const member of found) await adopt(scope, member, { team, payer: input.payer });
+    return { count: found.length };
+  });
+}
+
+export function setPurpose(ctx: ActionContext, input: { accountId: string; purpose: string }) {
+  return inTransaction(ctx, async (scope) => {
+    const { account, membership, target } = await lockAccount(scope, input.accountId);
+    authorize(ctx.viewer, "manageMember", target);
+    if (!membership) return refuse("noActiveSeat");
+    const purpose = input.purpose.trim() || refuse("noPurpose");
+    await scope.tx.update(memberships).set({ purpose }).where(eq(memberships.id, membership.id));
+    await audit(scope, {
+      action: "member.purpose",
+      target: account.id,
+      before: { purpose: membership.purpose },
+      after: { purpose },
+    });
+    return { purpose };
+  });
+}
+
 export function addMember(ctx: ActionContext, input: AddMember) {
   return inTransaction(ctx, async (scope) => {
     const { tx, viewer } = scope;
     const team = input.teamId ? await findTeam(tx, input.teamId) : null;
     authorize(viewer, "manageMember", { sponsored: !team || team.sponsorId === viewer.personId });
-    const { id: teamId, sponsorId } = team ?? (await ownTeam(scope));
-    await claimSeat(tx);
+    const toTeam = team ?? (await ownTeam(scope));
+    const { id: teamId, sponsorId } = toTeam;
+    await lockSeats(tx);
 
     const claudeEmail = input.email.trim().toLowerCase();
     const [known] = await tx
       .select({ id: claudeAccounts.id })
       .from(claudeAccounts)
       .where(eq(claudeAccounts.claudeEmail, claudeEmail));
+    const [listed] = await tx
+      .select()
+      .from(claudeMembers)
+      .where(and(eq(claudeMembers.email, claudeEmail), isUnknown(tx)));
+    if (listed) {
+      const { id: accountId } = await adopt(scope, listed, {
+        team: toTeam,
+        payer: input.payer,
+        purpose: input.self ? null : input.purpose?.trim() || refuse("noPurpose"),
+        personId: input.self ? viewer.personId : undefined,
+        name: input.name,
+      });
+      const { cents } =
+        input.seat === listed.seat
+          ? { cents: 0 }
+          : await applySeat(scope, await lockAccount(scope, accountId), input.seat);
+      return { accountId, code: null, cents, had: listed.seat };
+    }
+    if ((await countTakenSeats(tx)) >= SEAT_LIMIT) refuse("noFreeSeats");
     const before = known && (await lockAccount(scope, known.id));
     if (before) {
       if (before.account.status !== "suspended" && before.account.status !== "removed")
@@ -238,7 +353,7 @@ export function addMember(ctx: ActionContext, input: AddMember) {
       before: before && { status: before.account.status },
       after: { teamId, payerId, seat: input.seat, purpose, bill: bill.code },
     });
-    return { accountId: account.id, code: bill.code, cents: bill.amountCents };
+    return { accountId: account.id, code: bill.code, cents: bill.amountCents, had: null };
   });
 }
 

@@ -2,10 +2,12 @@
 import { formatCents, formatDay, formatLongDay } from "./format";
 import type { StepId } from "./billing/calendar";
 import type { PageName } from "./pages";
+import type { Seat } from "./seats";
 
 /** On the last day before renewal there is nothing left to charge for. */
 const now = (cents: number) => (cents === 0 ? "Nothing" : formatCents(cents));
 const seats = (n: number) => `${n} ${n === 1 ? "seat" : "seats"}`;
+const seatNames: Record<Seat, string> = { standard: "Standard", premium: "Premium" };
 
 export const copy = {
   app: { name: "Monet", description: "Claude seats and bills for Hack Club HQ teams" },
@@ -32,6 +34,11 @@ export const copy = {
     noSuchRequest: "That request does not exist.",
     noSuchBill: "That bill does not exist.",
     noSuchRefund: "That refund does not exist.",
+    noSuchTask: "That change is no longer in the queue.",
+    taskChanged: "This change is different now. Check it again before you mark it as done.",
+    nothingToFix: "Nothing needs fixing here anymore.",
+    alreadyAdopted: "Someone on your list is already on a team, or has left Claude. Pick again.",
+    olderList: "This file is older than the last member list. Export a new one.",
     noPurpose: "Say what this person will use Claude for.",
     noActiveSeat: "This person does not have a seat to change.",
     sameSeat: "They already have that seat.",
@@ -87,7 +94,7 @@ export const copy = {
     retry: "Try again",
   },
   loading: "Loading",
-  seat: { standard: "Standard", premium: "Premium" },
+  seat: seatNames,
   status: {
     requested: "Asked for",
     awaiting_payment: "Waiting for payment",
@@ -124,6 +131,9 @@ export const copy = {
     seat: "Change seat",
     payer: "Change who pays",
     move: "Move to another team",
+    purpose: "Change purpose",
+    addPurpose: "Add a purpose",
+    noPurpose: "No purpose yet",
     suspend: "Suspend",
     remove: "Remove",
     switchesTo: (seat: string, day: string) => `${seat} from ${formatDay(day)}`,
@@ -152,10 +162,14 @@ export const copy = {
     today: (cents: number, monthly: number, renews: string) =>
       `${now(cents)} now, then ${formatCents(monthly)} a month from ${formatLongDay(renews)}`,
     submit: "Add member",
-    done: (code: string, cents: number) =>
-      cents === 0
+    done: ({ code, cents, had }: { code: string | null; cents: number; had: Seat | null }) => {
+      if (had && cents > 0)
+        return `Added. They already have ${seatNames[had]}, so only the upgrade is billed: ${formatCents(cents)}`;
+      if (had) return `Added. They already have ${seatNames[had]}, so nothing is due until renewal`;
+      return cents === 0
         ? "Added. Nothing to pay until renewal."
-        : `Added. Bill ${code} is ${formatCents(cents)}.`,
+        : `Added. Bill ${code} is ${formatCents(cents)}.`;
+    },
   },
   changeSeat: {
     title: (name: string) => `Change seat for ${name}`,
@@ -193,6 +207,11 @@ export const copy = {
         : how === "donation"
           ? "Saved. Your donation link comes when Monet goes live"
           : "Saved. If you started a monthly donation, stop it in HCB too",
+  },
+  purpose: {
+    title: (name: string) => `What ${name} uses Claude for`,
+    submit: "Save",
+    done: "Saved the purpose",
   },
   payer: {
     title: (name: string) => `Who pays for ${name}`,
@@ -318,6 +337,15 @@ export const copy = {
       "member.suspend": (who: string, about: string) => `${who} suspended ${about}`,
       "member.remove": (who: string, about: string) => `${who} removed ${about}`,
       "member.payer": (who: string, about: string) => `${who} changed who pays for ${about}`,
+      "member.adopt": (who: string, about: string) =>
+        `${who} put ${about}, who already had a seat, on a team`,
+      "member.purpose": (who: string, about: string) =>
+        `${who} changed what ${about} uses Claude for`,
+      "task.done": (who: string, about: string) => `${who} made the change for ${about} in Claude`,
+      "task.reopen": (_who: string, about: string) =>
+        `The change for ${about} went back to the queue, because Claude does not show it`,
+      "task.add": (who: string, about: string) => `${who} asked an admin to fix ${about} in Claude`,
+      "list.import": (who: string) => `${who} imported Claude's member list`,
       "member.move": (who: string, about: string) => `${who} moved ${about} to another team`,
       "member.remind": (who: string, about: string) => `${who} sent a reminder about ${about}`,
       "move.ask": (who: string, about: string) => `${who} asked to move ${about}`,
@@ -355,11 +383,26 @@ export const copy = {
     message: (to: string, about: string) => `Slack message to ${to}: ${about}`,
   },
   queuePage: {
-    tabs: { seats: "Seat changes", transfers: "Transfers", refunds: "Refunds" },
-    later: "Marking a change as done comes with the member CSV import, which checks it.",
+    tabs: {
+      seats: "Seat changes",
+      mismatches: "Mismatches",
+      transfers: "Transfers",
+      refunds: "Refunds",
+    },
+    detail: (listOn: string | null, toCheck: number) => {
+      const list = listOn
+        ? `Last member list from ${formatDay(listOn)}.`
+        : "No member list imported yet.";
+      if (toCheck === 0) return list;
+      return `${list} The next one checks ${toCheck} finished ${toCheck === 1 ? "change" : "changes"}.`;
+    },
+    done: "Done",
+    marked: "Marked as done. The next member list checks it",
+    reopened: "Claude does not show this",
     task: {
       invite: (to: string | null) => `Invite with ${to}`,
-      change_seat: (to: string | null, from: string | null) => `Change ${from} to ${to}`,
+      change_seat: (to: string | null, from: string | null) =>
+        from ? `Change ${from} to ${to}` : `Give ${to}, they have no seat now`,
       suspend: () => "Set to No seat assigned",
       remove: () => "Remove from the team",
     } as Record<string, (to: string | null, from: string | null) => string>,
@@ -379,6 +422,61 @@ export const copy = {
     approve: "Approve",
     approved: "Approved. Nothing is sent during the dry run",
     yours: "Someone else has to approve this",
+  },
+  memberList: {
+    button: "Import member list",
+    title: "Import member list",
+    description:
+      'In Claude, open Organization settings, Members, and press "Export CSV". Monet checks finished changes against that file.',
+    choose: "Choose file",
+    another: "Choose another file",
+    refused: "This file cannot be imported",
+    people: (people: number, standard: number, premium: number, none: number) =>
+      `${people} ${people === 1 ? "person" : "people"}: ${standard} Standard, ${premium} Premium, ${none} without a seat.`,
+    saved: (day: string) => `Exported ${day}`,
+    verified: (n: number) => `Confirms ${n} finished ${n === 1 ? "change" : "changes"}`,
+    joined: (n: number) => `${n} invited ${n === 1 ? "person has" : "people have"} joined`,
+    reopened: (n: number) =>
+      `${n} finished ${n === 1 ? "change goes" : "changes go"} back to the queue, because Claude does not show ${n === 1 ? "it" : "them"}`,
+    unknown: (n: number) =>
+      `${n} ${n === 1 ? "person has" : "people have"} a seat but ${n === 1 ? "is" : "are"} not on a team in Monet`,
+    submit: "Import",
+    done: "Member list imported",
+    errors: {
+      columns: (names: string) => `These columns are missing: ${names}.`,
+      cutOff: "It ends in the middle of a value, so part of it is missing. Export it again.",
+      empty: "It lists nobody.",
+      row: (line: number) => `Line ${line} has the wrong number of columns.`,
+      value: (line: number, column: string) =>
+        `Line ${line} has something in ${column} that Monet does not know. Claude may have changed its export.`,
+      twice: (line: number) => `Line ${line} repeats an email from an earlier line.`,
+    },
+  },
+  mismatches: {
+    noSeat: "no seat",
+    different: "Different in Claude",
+    kinds: {
+      missing: (want: string) => `Should have ${want}, but is not in Claude`,
+      wrong_seat: (want: string, has: string) => `Should have ${want}, but has ${has}`,
+      still_there: (_want: string, has: string) => `Should have no seat, but has ${has}`,
+      not_paid: (_want: string, has: string) => `Has ${has}, but has not paid yet`,
+    },
+    fix: "Add to queue",
+    fixed: "Added to the queue",
+    unknown: "Not on a team",
+    unknownDetail:
+      "They have a seat in Claude, but nobody pays for it here. Sponsors can also add them to their own team.",
+    pick: (name: string) => `Pick ${name}`,
+    adopt: (n: number) => (n === 0 ? "Put on a team" : `Put ${n} on a team`),
+    adoptDetail:
+      "They keep their seat and are billed from the next renewal. Their sponsor is asked what they use Claude for.",
+    adopted: (n: number) => `Put ${n} ${n === 1 ? "person" : "people"} on the team`,
+    submit: "Put on team",
+    noList: {
+      title: "No member list yet",
+      description: "Import the member list from Claude to see where it differs from Monet.",
+    },
+    none: { title: "Everything matches", description: "Claude and Monet agree about every seat." },
   },
   membersPage: {
     search: "Search name, email, team, sponsor or purpose",
@@ -411,6 +509,7 @@ export const copy = {
     tasks: "Seat changes",
     oldest: (days: number) =>
       days === 0 ? "Oldest from today" : `Oldest waiting ${days} ${days === 1 ? "day" : "days"}`,
+    mismatches: "Mismatches",
     moves: "Transfers",
     refunds: "Refunds to approve",
     mcp: "MCP requests",
@@ -427,7 +526,7 @@ export const copy = {
       `${sponsor}, ${members} ${members === 1 ? "person" : "people"}`,
     unpaid: (n: number) => `${n} not paid`,
     noTeams: { title: "No teams yet", description: "A team starts when a sponsor adds someone." },
-    later: "Usage, mismatches and seats to cut show here once member CSVs can be imported.",
+    later: "Usage and seats to cut are not here yet. The member list does not say who uses Claude.",
   },
   statement: {
     due: (cents: number, day: string) => `${formatCents(cents)} is due on ${formatLongDay(day)}.`,

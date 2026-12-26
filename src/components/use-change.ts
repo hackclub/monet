@@ -7,7 +7,7 @@ import { copy } from "~/lib/copy";
 import type { AppRouter } from "~/server/api/root";
 
 /** Only refusals Monet wrote itself are shown as they are. */
-function explain(error: TRPCClientErrorLike<AppRouter>) {
+export function explain(error: TRPCClientErrorLike<AppRouter>) {
   const code = error.data?.code;
   if (code === "CONFLICT" || code === "NOT_FOUND") return error.message;
   return code === "FORBIDDEN" ? copy.failed.forbidden : copy.failed.unknown;

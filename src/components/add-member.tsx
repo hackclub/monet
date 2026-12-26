@@ -47,9 +47,7 @@ function AddMemberDialog({ prices, teams, open, onClose }: Props & DialogControl
   const [self, setSelf] = useState(false);
   const [teamId, setTeamId] = useState<string | null>(null);
   const change = useChange();
-  const add = api.members.add.useMutation(
-    change(({ code, cents }) => copy.add.done(code, cents), onClose),
-  );
+  const add = api.members.add.useMutation(change(copy.add.done, onClose));
   const cost = (kind: Seat) =>
     copy.add.today(prices.today[kind], prices.monthly[kind], prices.renewsOn);
   return (

@@ -1,5 +1,5 @@
 "use client";
-import { Button, DropdownMenu, Input, Radio, Select } from "@cloudflare/kumo";
+import { Button, DropdownMenu, Input, InputArea, Radio, Select } from "@cloudflare/kumo";
 import { DotsThreeIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 
@@ -12,7 +12,7 @@ import type { Choices } from "~/server/views/pages";
 import type { PriceView, SeatView } from "~/server/views/seats";
 import { api } from "~/trpc/react";
 
-type Which = "seat" | "plan" | "payer" | "move" | "suspend" | "remove";
+type Which = "purpose" | "seat" | "plan" | "payer" | "move" | "suspend" | "remove";
 type Props = { seat: SeatView; options: Choices; me: string; operator?: boolean };
 
 /** Everything a sponsor or operator can do with one seat. */
@@ -30,6 +30,7 @@ export function SeatMenu({ seat, options, me, operator = false }: Props) {
   });
   const holdsSeat = ["active", "invited", "queued"].includes(seat.status);
   const { key: seatKey, ...seatDialog } = control("seat");
+  const { key: purposeKey, ...purposeDialog } = control("purpose");
   const { key: planKey, ...planDialog } = control("plan");
   const { key: payerKey, ...payerDialog } = control("payer");
   const { key: moveKey, ...moveDialog } = control("move");
@@ -58,6 +59,11 @@ export function SeatMenu({ seat, options, me, operator = false }: Props) {
           {canChoosePlan(seat, me) && (
             <DropdownMenu.Item onClick={show("plan")}>{copy.seatMenu.plan}</DropdownMenu.Item>
           )}
+          {seat.personId !== seat.team.sponsorId && (
+            <DropdownMenu.Item onClick={show("purpose")}>
+              {seat.purpose ? copy.seatMenu.purpose : copy.seatMenu.addPurpose}
+            </DropdownMenu.Item>
+          )}
           <DropdownMenu.Item onClick={show("payer")}>{copy.seatMenu.payer}</DropdownMenu.Item>
           <DropdownMenu.Item onClick={show("move")}>{copy.seatMenu.move}</DropdownMenu.Item>
           <DropdownMenu.Separator />
@@ -70,6 +76,7 @@ export function SeatMenu({ seat, options, me, operator = false }: Props) {
         </DropdownMenu.Content>
       </DropdownMenu>
       <ChangeSeatDialog key={seatKey} {...seatDialog} seat={seat} prices={options.prices} />
+      <PurposeDialog key={purposeKey} {...purposeDialog} seat={seat} />
       <PlanDialog key={planKey} {...planDialog} seat={seat} prices={options.prices} />
       <PayerDialog key={payerKey} {...payerDialog} seat={seat} options={options} />
       <MoveDialog key={moveKey} {...moveDialog} seat={seat} options={options} operator={operator} />
@@ -123,6 +130,31 @@ export function ChangeSeatDialog({
           />
         ))}
       </Radio.Group>
+    </ActionDialog>
+  );
+}
+
+function PurposeDialog({ seat, ...control }: DialogControl & { seat: SeatView }) {
+  const [purpose, setPurpose] = useState(seat.purpose ?? "");
+  const change = useChange();
+  const save = api.members.setPurpose.useMutation(change(copy.purpose.done, control.onClose));
+  return (
+    <ActionDialog
+      {...control}
+      title={copy.purpose.title(seat.name)}
+      description={copy.add.purposeHint}
+      submit={copy.purpose.submit}
+      pending={save.isPending}
+      disabled={!purpose.trim() || purpose.trim() === seat.purpose}
+      onSubmit={() => save.mutate({ accountId: seat.id, purpose })}
+    >
+      <InputArea
+        label={copy.add.purpose}
+        required
+        maxLength={500}
+        value={purpose}
+        onChange={(e) => setPurpose(e.target.value)}
+      />
     </ActionDialog>
   );
 }

@@ -3,6 +3,10 @@ import { copy } from "~/lib/copy";
 import { formatCents } from "~/lib/format";
 import type { SeatView } from "~/server/views/seats";
 
+/** People who had a seat before Monet. Nobody has said what they use it for. */
+export const needsPurpose = (seat: SeatView) =>
+  !seat.purpose && seat.personId !== seat.team.sponsorId && seat.status !== "removed";
+
 /** The quiet line under a name: the seat, and anything about it that is not normal. */
 export function SeatDetail({ seat, renewsOn }: { seat: SeatView; renewsOn: string }) {
   return (
@@ -16,6 +20,7 @@ export function SeatDetail({ seat, renewsOn }: { seat: SeatView; renewsOn: strin
       {seat.donation === "waiting" && <Flag>{copy.seatMenu.donation.waiting}</Flag>}
       {seat.openPlan && <Flag>{copy.seatMenu.openPlan(seat.openPlan)}</Flag>}
       {seat.upgradeTo && <Flag>{copy.seatMenu.upgrading}</Flag>}
+      {needsPurpose(seat) && <Flag>{copy.seatMenu.noPurpose}</Flag>}
       {seat.status !== "active" && (
         <Flag tone={seat.status === "suspended" ? "danger" : "warning"}>
           {copy.status[seat.status]}

@@ -21,6 +21,7 @@ export function AdminView({ data }: { data: AdminData }) {
       href: "/admin/queue",
       detail: queue.tasks > 0 ? text.oldest(queue.oldestDays) : "",
     },
+    { name: text.mismatches, n: queue.mismatches, href: "/admin/queue", detail: "" },
     { name: text.moves, n: queue.moves, href: "/admin/queue", detail: "" },
     { name: text.refunds, n: queue.refunds, href: "/admin/queue", detail: "" },
     { name: text.mcp, n: queue.mcp, href: "/admin/mcp-requests", detail: "" },
