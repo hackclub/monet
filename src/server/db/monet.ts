@@ -55,7 +55,7 @@ export const claudeAccounts = pgTable(
       ],
     }).notNull(),
     seat: seat("seat"),
-    /** Already paid for, but not yet confirmed in Claude. */
+    /** Already paid for, but no admin has done it in Claude yet. */
     goalSeat: seat("goal_seat"),
     /** A downgrade waiting for renewal. */
     renewalSeat: seat("renewal_seat"),
@@ -196,12 +196,15 @@ export const seatTasks = pgTable(
     fromSeat: seat("from_seat"),
     toSeat: seat("to_seat"),
     dueOn: date("due_on").notNull(),
+    /** Whoever marked it as done. */
     assigneeId: text("assignee_id").references(() => people.id),
-    status: text("status", {
-      enum: ["open", "clicked", "verified", "mismatch", "canceled"],
-    })
+    /** `clicked` is what an admin says. `verified` is when Claude's member list agrees. */
+    status: text("status", { enum: ["open", "clicked", "verified", "canceled"] })
       .notNull()
       .default("open"),
+    doneAt: timestamp("done_at", { withTimezone: true }),
+    /** Set when it was marked as done, but Claude's member list showed otherwise. */
+    reopenedOn: date("reopened_on"),
     createdAt: createdAt(),
   },
   (t) => [
@@ -211,6 +214,27 @@ export const seatTasks = pgTable(
       .where(sql`${t.status} = 'open'`),
   ],
 );
+
+export const csvImports = pgTable("csv_imports", {
+  id: id(),
+  uploadedById: text("uploaded_by_id")
+    .notNull()
+    .references(() => people.id),
+  rowCount: integer("row_count").notNull(),
+  sha256: text("sha256").notNull(),
+  /** When the file was exported. Changes made after that are not in it. */
+  savedAt: timestamp("saved_at", { withTimezone: true }).notNull(),
+  createdAt: createdAt(),
+});
+
+/** Claude's member list as last imported. Each import replaces all of it. */
+export const claudeMembers = pgTable("claude_members", {
+  email: text("email").primaryKey(),
+  name: text("name").notNull(),
+  role: text("role").notNull(),
+  status: text("status", { enum: ["active", "pending"] }).notNull(),
+  seat: seat("seat"),
+});
 
 /** Bills and batches share one run of codes, so a code in HCB's ledger means one thing. */
 export const paymentCode = pgSequence("payment_code", { startWith: 1001 });

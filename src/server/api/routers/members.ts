@@ -2,7 +2,13 @@ import { z } from "zod";
 
 import { PLAN_MONTHS } from "~/lib/billing/plans";
 import { setPlan } from "~/server/actions/plans";
-import { addMember, answerSeatRequest, changeSeat, endSeat } from "~/server/actions/seats";
+import {
+  addMember,
+  answerSeatRequest,
+  changeSeat,
+  endSeat,
+  setPurpose,
+} from "~/server/actions/seats";
 import { answerMove, moveMember, remind, setPayer } from "~/server/actions/teams";
 import { createTRPCRouter, signedInProcedure } from "~/server/api/trpc";
 
@@ -40,6 +46,9 @@ export const membersRouter = createTRPCRouter({
   setPayer: signedInProcedure
     .input(z.object({ accountId: id, payer, sourceId: id.optional() }))
     .mutation(({ ctx, input }) => setPayer(ctx, input)),
+  setPurpose: signedInProcedure
+    .input(z.object({ accountId: id, purpose: z.string().max(500) }))
+    .mutation(({ ctx, input }) => setPurpose(ctx, input)),
   setPlan: signedInProcedure
     .input(
       z.object({

@@ -1,6 +1,8 @@
 "use client";
 import { Button } from "@cloudflare/kumo";
 
+import { ImportList } from "~/components/import-list";
+import { Mismatches } from "~/components/mismatches";
 import { Flag, Page, PageHeader, PageTabs, Rows, RowText } from "~/components/page";
 import { Transfers } from "~/components/transfers";
 import { useChange } from "~/components/use-change";
@@ -15,10 +17,15 @@ const seatName = (seat: "standard" | "premium" | null) => seat && copy.seat[seat
 export function QueueView({ data }: { data: QueueData }) {
   const change = useChange();
   const early = api.admin.openTaskEarly.useMutation(change(text.startedEarly));
+  const done = api.admin.completeTask.useMutation(change(text.marked));
   const approve = api.admin.approveRefund.useMutation(change(text.approved));
   return (
     <Page>
-      <PageHeader title={copy.pages.queue.title} detail={text.later} />
+      <PageHeader
+        title={copy.pages.queue.title}
+        detail={text.detail(data.listOn, data.toCheck)}
+        action={<ImportList />}
+      />
       <PageTabs
         tabs={[
           {
@@ -35,11 +42,20 @@ export function QueueView({ data }: { data: QueueData }) {
                           {text.task[task.action]!(seatName(task.to), seatName(task.from))}
                         </span>
                         <span className="truncate">{task.email}</span>
+                        {task.reopened && <Flag tone="danger">{text.reopened}</Flag>}
                         {task.purpose && <span className="basis-full">{task.purpose}</span>}
                       </RowText>
                       <span className="shrink-0 text-kumo-subtle">
                         {task.days > 1 ? <Flag>{text.age(task.days)}</Flag> : text.age(task.days)}
                       </span>
+                      <Button
+                        size="sm"
+                        disabled={done.isPending}
+                        aria-label={`${text.done}: ${task.name}`}
+                        onClick={() => done.mutate({ taskId: task.id, toSeat: task.to })}
+                      >
+                        {text.done}
+                      </Button>
                     </>
                   )}
                 </Rows>
@@ -67,6 +83,12 @@ export function QueueView({ data }: { data: QueueData }) {
                 </Rows>
               </div>
             ),
+          },
+          {
+            value: "mismatches",
+            label: text.tabs.mismatches,
+            count: data.mismatches.length + data.unknown.length,
+            content: <Mismatches data={data} />,
           },
           {
             value: "transfers",

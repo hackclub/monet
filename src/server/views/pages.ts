@@ -8,6 +8,7 @@ import { dayInNewYork, daysBetween } from "~/lib/format";
 import { atLeast } from "~/lib/roles";
 import { SEAT_LIMIT } from "~/lib/seats";
 import { readPlans } from "~/server/actions/plans";
+import { readMismatches } from "~/server/actions/queue";
 import { countTakenSeats } from "~/server/actions/seats";
 import {
   auditLog,
@@ -319,7 +320,7 @@ export type ActivityItem = Awaited<ReturnType<typeof activityPage>>[number];
 export async function queuePage(ctx: ViewContext) {
   const { db, today, viewer } = ctx;
   const age = (created: Date) => Math.max(0, daysBetween(dayInNewYork(created), today));
-  const [tasks, unpaid, refundRows, moves] = await Promise.all([
+  const [tasks, unpaid, refundRows, moves, list, toCheck, allTeams] = await Promise.all([
     db
       .select({
         task: seatTasks,
@@ -357,8 +358,15 @@ export async function queuePage(ctx: ViewContext) {
       .where(eq(refunds.status, "waiting"))
       .orderBy(asc(refunds.createdAt)),
     moveViews(ctx, false),
+    readMismatches(db),
+    db.$count(seatTasks, eq(seatTasks.status, "clicked")),
+    db.select({ id: teams.id, name: teams.name }).from(teams).orderBy(asc(teams.name)),
   ]);
   return {
+    ...list,
+    /** Changes an admin says are done, which the next member list checks. */
+    toCheck,
+    teams: allTeams,
     tasks: tasks.map(({ task, name, email, purpose }) => ({
       id: task.id,
       action: task.action,
@@ -369,6 +377,7 @@ export async function queuePage(ctx: ViewContext) {
       // Only someone new needs explaining.
       purpose: task.action === "invite" ? purpose : null,
       days: age(task.createdAt),
+      reopened: task.reopenedOn !== null,
     })),
     unpaid: unpaid.map(({ bill, name }) => ({
       id: bill.id,
@@ -451,6 +460,7 @@ export async function adminPage(ctx: ViewContext) {
       oldestDays: queue.tasks[0]?.days ?? 0,
       moves: queue.moves.length,
       refunds: queue.refunds.length,
+      mismatches: queue.mismatches.length + queue.unknown.length,
       mcp: mcpWaiting,
     },
     money: {
