@@ -68,6 +68,7 @@ async function pay(viewer: Viewer, accountId: string) {
 /** Someone on this sponsor's team whose seat is already confirmed in Claude. */
 async function member(sponsor: Viewer, over: { payer?: "sponsor" | "member"; who?: Viewer } = {}) {
   const { accountId } = await as(sponsor).members.add({
+    purpose: "Testing",
     email: `seat${++n}@example.com`,
     seat: "standard",
     payer: over.payer ?? "sponsor",
@@ -91,6 +92,7 @@ describe("adding someone", () => {
   test("bills the sponsor, and no admin is asked until it is paid", async () => {
     const sponsor = await person("sponsor");
     const added = await as(sponsor).members.add({
+      purpose: "Testing",
       email: "  New@Example.com ".trim(),
       seat: "premium",
       payer: "sponsor",
@@ -112,6 +114,7 @@ describe("adding someone", () => {
 
   test("they can pay for themselves", async () => {
     const { accountId } = await as(await person("sponsor")).members.add({
+      purpose: "Testing",
       email: "self@example.com",
       seat: "standard",
       payer: "member",
@@ -122,6 +125,7 @@ describe("adding someone", () => {
 
   test("on the last day of a cycle it is free, so it goes straight to the queue", async () => {
     const { accountId, cents } = await as(await person("sponsor"), "2027-01-25").members.add({
+      purpose: "Testing",
       email: "lastday@example.com",
       seat: "standard",
       payer: "sponsor",
@@ -131,7 +135,12 @@ describe("adding someone", () => {
   });
 
   test("members cannot, and sponsors cannot add to another team", async () => {
-    const input = { email: "no@example.com", seat: "standard", payer: "sponsor" } as const;
+    const input = {
+      purpose: "Testing",
+      email: "no@example.com",
+      seat: "standard",
+      payer: "sponsor",
+    } as const;
     await expect(as(await person("member")).members.add(input)).rejects.toMatchObject({
       code: "FORBIDDEN",
     });
@@ -145,9 +154,32 @@ describe("adding someone", () => {
   test("the same email twice at once adds one person", async () => {
     const sponsor = await person("sponsor");
     const add = () =>
-      as(sponsor).members.add({ email: "twice@example.com", seat: "standard", payer: "sponsor" });
+      as(sponsor).members.add({
+        purpose: "Testing",
+        email: "twice@example.com",
+        seat: "standard",
+        payer: "sponsor",
+      });
     const results = await Promise.allSettled([add(), add(), add()]);
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+  });
+
+  test("a sponsored member needs a purpose, and your own seat does not", async () => {
+    const sponsor = await person("sponsor");
+    const seat = { seat: "standard", payer: "sponsor" } as const;
+    const { members } = as(sponsor);
+    const email = "why@example.com";
+    await expect(members.add({ ...seat, email })).rejects.toThrow("what this person will use");
+    await expect(members.add({ ...seat, email, purpose: "  " })).rejects.toThrow("what this");
+    const { accountId } = await members.add({ ...seat, email, purpose: " Lesson plans " });
+    const [row] = await db.select().from(memberships).where(eq(memberships.accountId, accountId));
+    expect(row!.purpose).toBe("Lesson plans");
+    // Saying it is your own seat does not get around it.
+    await pay(sponsor, accountId);
+    await members.end({ accountId, how: "remove" });
+    await db.update(seatTasks).set({ status: "clicked" }).where(eq(seatTasks.accountId, accountId));
+    await expect(members.add({ ...seat, email, self: true })).rejects.toThrow("what this");
+    await members.add({ ...seat, email: "me@example.com", self: true });
   });
 
   test("someone removed can come back once the admin has finished", async () => {
@@ -155,7 +187,8 @@ describe("adding someone", () => {
     const accountId = await member(sponsor);
     const { claudeEmail: email } = await seatOf(accountId);
     await as(sponsor).members.end({ accountId, how: "remove" });
-    const back = () => as(sponsor).members.add({ email, seat: "standard", payer: "sponsor" });
+    const back = () =>
+      as(sponsor).members.add({ purpose: "Testing", email, seat: "standard", payer: "sponsor" });
     await expect(back()).rejects.toThrow("still taking away");
     await db.update(seatTasks).set({ status: "clicked" }).where(eq(seatTasks.accountId, accountId));
     expect((await back()).accountId).toBe(accountId);
@@ -283,6 +316,7 @@ describe("suspending and removing", () => {
   test("someone who was never invited needs no admin", async () => {
     const sponsor = await person("sponsor");
     const { accountId } = await as(sponsor).members.add({
+      purpose: "Testing",
       email: "early@example.com",
       seat: "standard",
       payer: "sponsor",
@@ -297,6 +331,7 @@ describe("suspending and removing", () => {
   test("a payment that lands after someone left does not give them a seat", async () => {
     const sponsor = await person("sponsor");
     const { accountId } = await as(sponsor).members.add({
+      purpose: "Testing",
       email: "late@example.com",
       seat: "standard",
       payer: "sponsor",
@@ -370,6 +405,7 @@ describe("admin actions", () => {
   test("an operator can start before payment, and the later payment adds no second task", async () => {
     const [sponsor, operator] = [await person("sponsor"), await person("operator")];
     const { accountId } = await as(sponsor).members.add({
+      purpose: "Testing",
       email: "rush@example.com",
       seat: "standard",
       payer: "sponsor",
@@ -420,6 +456,7 @@ describe("admin actions", () => {
     });
     await as(owner).admin.setPrices(input);
     const added = await as(owner).members.add({
+      purpose: "Testing",
       email: "priced@example.com",
       seat: "standard",
       payer: "sponsor",
@@ -524,6 +561,7 @@ test("ten people racing for the 150th seat: one gets it, and the rest hear why",
   const results = await Promise.allSettled(
     Array.from({ length: 10 }, (_, i) =>
       as(sponsor).members.add({
+        purpose: "Testing",
         email: `race${i}@example.com`,
         seat: "standard",
         payer: "sponsor",

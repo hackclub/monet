@@ -16,7 +16,9 @@ export function MembersView({ data }: { data: MembersData }) {
   const { seats, options } = data;
   const wanted = search.trim().toLowerCase();
   const shown = seats.filter((seat) =>
-    [seat.name, seat.email, seat.team.name].some((value) => value.toLowerCase().includes(wanted)),
+    [seat.name, seat.email, seat.team.name, seat.team.sponsor, seat.purpose ?? ""].some((value) =>
+      value.toLowerCase().includes(wanted),
+    ),
   );
   return (
     <Page>
@@ -47,6 +49,7 @@ export function MembersView({ data }: { data: MembersData }) {
                   <Table.Row>
                     <Table.Head>{text.columns.member}</Table.Head>
                     <Table.Head>{text.columns.team}</Table.Head>
+                    <Table.Head>{text.columns.purpose}</Table.Head>
                     <Table.Head>{text.columns.seat}</Table.Head>
                     <Table.Head>{text.columns.payer}</Table.Head>
                     <Table.Head className="text-right">{text.columns.owed}</Table.Head>
@@ -60,7 +63,15 @@ export function MembersView({ data }: { data: MembersData }) {
                         <p className="whitespace-nowrap">{seat.name}</p>
                         <p className="text-kumo-subtle">{seat.email}</p>
                       </Table.Cell>
-                      <Table.Cell className="whitespace-nowrap">{seat.team.name}</Table.Cell>
+                      <Table.Cell className="whitespace-nowrap">
+                        <p>{seat.team.name}</p>
+                        <p className="text-kumo-subtle">
+                          {seat.personId === seat.team.sponsorId
+                            ? text.ownSeat
+                            : text.sponsoredBy(seat.team.sponsor)}
+                        </p>
+                      </Table.Cell>
+                      <Table.Cell className="min-w-48">{seat.purpose}</Table.Cell>
                       <Table.Cell className="whitespace-nowrap">
                         <SeatDetail seat={seat} renewsOn={options.prices.renewsOn} />
                       </Table.Cell>

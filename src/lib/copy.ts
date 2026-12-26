@@ -32,6 +32,7 @@ export const copy = {
     noSuchRequest: "That request does not exist.",
     noSuchBill: "That bill does not exist.",
     noSuchRefund: "That refund does not exist.",
+    noPurpose: "Say what this person will use Claude for.",
     noActiveSeat: "This person does not have a seat to change.",
     sameSeat: "They already have that seat.",
     sameTeam: "They are already on that team.",
@@ -139,6 +140,9 @@ export const copy = {
     self: "This seat is for me",
     name: "Name",
     email: "Claude email",
+    purpose: "What will they use Claude for?",
+    purposeHint:
+      "Such as a project, or personal use. Admins use it to decide who keeps a seat when they run out.",
     emailHint: "The email they use for Claude. It can differ from their Hack Club email.",
     seat: "Seat",
     payer: "Who pays",
@@ -377,9 +381,21 @@ export const copy = {
     yours: "Someone else has to approve this",
   },
   membersPage: {
-    search: "Search by name, email or team",
-    columns: { member: "Member", team: "Team", seat: "Seat", payer: "Paid by", owed: "Owed" },
-    noMatch: { title: "Nobody matches", description: "Try part of a name, email or team." },
+    search: "Search name, email, team, sponsor or purpose",
+    columns: {
+      member: "Member",
+      team: "Team",
+      purpose: "Purpose",
+      seat: "Seat",
+      payer: "Paid by",
+      owed: "Owed",
+    },
+    noMatch: {
+      title: "Nobody matches",
+      description: "Try part of a name, email, team, sponsor or purpose.",
+    },
+    sponsoredBy: (name: string) => `Sponsored by ${name}`,
+    ownSeat: "Their own team",
     empty: { title: "Nobody has a seat yet", description: "Add the first person." },
   },
   adminPage: {

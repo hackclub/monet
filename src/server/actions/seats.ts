@@ -163,6 +163,8 @@ export type AddMember = {
   email: string;
   name?: string;
   seat: Seat;
+  /** What they will use Claude for. Needed for anyone but the viewer. */
+  purpose?: string;
   /** Who pays: the team's sponsor, or the new member. */
   payer: "sponsor" | "member";
   /** The viewer is adding their own seat. */
@@ -220,19 +222,21 @@ export function addMember(ctx: ActionContext, input: AddMember) {
       account = created!;
     }
 
+    const isOwn = account.personId === viewer.personId;
+    const purpose = isOwn ? null : input.purpose?.trim() || refuse("noPurpose");
     const payerId = input.payer === "sponsor" ? sponsorId : account.personId;
     if (before?.membership)
       await tx
         .update(memberships)
-        .set({ payerId, fundingOverrideId: null })
+        .set({ payerId, fundingOverrideId: null, purpose })
         .where(eq(memberships.id, before.membership.id));
-    else await tx.insert(memberships).values({ teamId, accountId: account.id, payerId });
+    else await tx.insert(memberships).values({ teamId, accountId: account.id, payerId, purpose });
     const bill = await billSeat(scope, account, payerId, null, input.seat);
     await audit(scope, {
       action: "member.add",
       target: account.id,
       before: before && { status: before.account.status },
-      after: { teamId, payerId, seat: input.seat, bill: bill.code },
+      after: { teamId, payerId, seat: input.seat, purpose, bill: bill.code },
     });
     return { accountId: account.id, code: bill.code, cents: bill.amountCents };
   });

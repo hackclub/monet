@@ -35,6 +35,7 @@ export function QueueView({ data }: { data: QueueData }) {
                           {text.task[task.action]!(seatName(task.to), seatName(task.from))}
                         </span>
                         <span className="truncate">{task.email}</span>
+                        {task.purpose && <span className="basis-full">{task.purpose}</span>}
                       </RowText>
                       <span className="shrink-0 text-kumo-subtle">
                         {task.days > 1 ? <Flag>{text.age(task.days)}</Flag> : text.age(task.days)}

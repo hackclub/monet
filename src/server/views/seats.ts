@@ -125,6 +125,7 @@ export async function seatViews({ db, today, viewer }: ViewContext, where?: SQL)
       donation: donation ? (donation.status as "waiting" | "active") : null,
       renews: seatAtRenewal({ ...account, payerId }) !== null,
       team: { id: team.id, name: team.name, sponsorId: team.sponsorId, sponsor },
+      purpose: membership.purpose,
       payer: { id: payerId, name: payer },
       // Which HCB organization pays is between the payer and the operators.
       source: source &&

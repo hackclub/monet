@@ -114,7 +114,12 @@ export function seed(db: Db, today: string) {
           .returning();
         const accountId = (accounts[member] = account!.id);
         const payerId = pays ? personId : sponsorId;
-        await tx.insert(memberships).values({ teamId: team!.id, accountId, payerId });
+        await tx.insert(memberships).values({
+          teamId: team!.id,
+          accountId,
+          payerId,
+          purpose: personId === sponsorId ? null : "Writing guides and lesson plans",
+        });
         const bill = { accountId, payerId, seat, amountCents: SEAT_CENTS[seat] };
         if (status === "active") {
           const [old] = await tx

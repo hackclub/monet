@@ -82,9 +82,13 @@ async function finishMove(scope: Scope, { account, membership, team }: Found, to
   const payerId = membership.payerId === account.personId ? account.personId : to.sponsorId;
   const fundingOverrideId = payerId === membership.payerId ? membership.fundingOverrideId : null;
   await tx.update(memberships).set({ endsAt: new Date() }).where(eq(memberships.id, membership.id));
-  await tx
-    .insert(memberships)
-    .values({ teamId: to.id, accountId: account.id, payerId, fundingOverrideId });
+  await tx.insert(memberships).values({
+    teamId: to.id,
+    accountId: account.id,
+    payerId,
+    fundingOverrideId,
+    purpose: membership.purpose,
+  });
   if (payerId !== membership.payerId) await handOverBills(scope, account.id, payerId);
   await audit(scope, {
     action: "member.move",
