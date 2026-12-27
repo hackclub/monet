@@ -1,5 +1,6 @@
 // Runs the whole sign-in against a local fake of Hack Club Auth. Needs `docker compose up -d`.
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { getIP } from "better-auth/api";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
@@ -229,4 +230,14 @@ test("signing in for an app goes on to the page that asks about it", async () =>
   const next = new URL(callback.headers.get("location")!, BASE);
   expect(next.pathname).toBe("/oauth/consent");
   expect(next.searchParams.get("client_id")).toBe(client_id);
+});
+
+test("sign-in limits count per visitor, and nobody can pick their own address", () => {
+  const visitor = (headers: Record<string, string>) =>
+    getIP(new Request(BASE, { headers }), auth.options);
+  expect(visitor({ "cf-connecting-ip": "203.0.113.7", "x-forwarded-for": "198.51.100.1" })).toBe(
+    "203.0.113.7",
+  );
+  // Without Cloudflare's header, tests fall back to localhost.
+  expect(visitor({ "x-forwarded-for": "198.51.100.1" })).toBe("127.0.0.1");
 });

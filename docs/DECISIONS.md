@@ -98,6 +98,7 @@ Answers and changes made since the scope, newest last. The scope itself is not i
 | Apps register themselves. Monet does not read registrations from an app's website                                                                                                                | Claude Code | That would need web requests to anywhere, which the outbound rule forbids                                      |
 | There is no `get_team_usage` tool yet                                                                                                                                                            | Claude Code | Monet has no usage data. The member list does not include it                                                   |
 | Other sites cannot show Monet inside themselves                                                                                                                                                  | Claude Code | Otherwise someone could be tricked into pressing Confirm                                                       |
+| Sign-in limits use the visitor address from Cloudflare                                                                                                                                           | Claude Code | Otherwise everyone shares one limit, and one person could lock the rest out                                    |
 
 ## Open
 
