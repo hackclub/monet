@@ -1,8 +1,17 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, getTableColumns, inArray, isNull, type SQL } from "drizzle-orm";
 
 import { billStatusAfter, type TransferStatus } from "~/lib/billing/bills";
 import type { Batch } from "~/lib/billing/charges";
-import { bills, paymentAttempts, paymentBatchBills, paymentBatches } from "~/server/db/schema";
+import type { Db } from "~/server/db";
+import {
+  bills,
+  fundingSources,
+  hcbConnections,
+  paymentAttempts,
+  paymentBatchBills,
+  paymentBatches,
+  refunds,
+} from "~/server/db/schema";
 import { enqueue, lockAccount, type Scope, type Tx } from "./core";
 import { settleBill } from "./seats";
 
@@ -20,6 +29,14 @@ export function notify(tx: Tx, { key, to, notice, about }: Notice) {
   const cents = about.reduce((sum, bill) => sum + bill.amountCents, 0);
   return enqueue(tx, { channel: "slack", key, payload: { to, notice, code, cents } });
 }
+
+/** Sources Monet can charge now: their owner is signed in to HCB. */
+export const usableSources = (tx: Tx | Db, where?: SQL) =>
+  tx
+    .select(getTableColumns(fundingSources))
+    .from(fundingSources)
+    .innerJoin(hcbConnections, eq(hcbConnections.personId, fundingSources.personId))
+    .where(and(isNull(hcbConnections.brokenAt), where));
 
 /** Writes down one transfer. The bills cannot change again until HCB says how it went. */
 export async function startCharge({ tx, today }: Scope, cycleId: string, charge: Batch) {
@@ -48,13 +65,15 @@ export async function startCharge({ tx, today }: Scope, cycleId: string, charge:
   return batch!;
 }
 
+type TransferIds = { hcbTransferId?: string; hcbTransactionId?: string };
+
 /** What HCB says about a transfer. Hearing the same thing twice, or late, changes nothing. */
 export async function recordTransfer(
   scope: Scope,
-  input: { batchId: string; status: TransferStatus; hcbTransferId?: string },
+  input: { batchId: string; status: TransferStatus } & TransferIds,
 ) {
   const { tx, today } = scope;
-  const { batchId, status, hcbTransferId } = input;
+  const { batchId, status, hcbTransferId, hcbTransactionId } = input;
   const inBatch = await tx
     .select({ id: bills.id, accountId: bills.accountId })
     .from(paymentBatchBills)
@@ -77,7 +96,8 @@ export async function recordTransfer(
     .update(paymentAttempts)
     .set({
       status,
-      ...(hcbTransferId && { hcbTransferId }),
+      hcbTransferId,
+      hcbTransactionId,
       finishedAt: settled ? new Date() : null,
     })
     .where(eq(paymentAttempts.batchId, batchId));
@@ -102,4 +122,34 @@ export async function recordTransfer(
       about: charged,
     });
   return status;
+}
+
+/** What HCB says about a refund. If it was turned down, an operator has to approve it again. */
+export async function recordRefund(
+  { tx, today }: Scope,
+  input: { refundId: string; status: TransferStatus } & TransferIds,
+) {
+  const { refundId, status, hcbTransferId, hcbTransactionId } = input;
+  const byId = eq(refunds.id, refundId);
+  const [refund] = await tx.select().from(refunds).where(byId).for("update");
+  if (refund?.status !== "sending") return;
+  await tx
+    .update(refunds)
+    .set(
+      status === "failed"
+        ? {
+            status: "waiting",
+            approvedById: null,
+            sentAt: null,
+            hcbTransferId: null,
+            hcbTransactionId: null,
+            refusedOn: today,
+          }
+        : {
+            status: status === "completed" ? "sent" : "sending",
+            hcbTransferId,
+            hcbTransactionId,
+          },
+    )
+    .where(byId);
 }

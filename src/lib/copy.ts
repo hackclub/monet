@@ -9,6 +9,8 @@ const now = (cents: number) => (cents === 0 ? "Nothing" : formatCents(cents));
 const seats = (n: number) => `${n} ${n === 1 ? "seat" : "seats"}`;
 const seatNames: Record<Seat, string> = { standard: "Standard", premium: "Premium" };
 
+type Message = { code?: string; cents?: number; count?: number; name?: string };
+
 export const copy = {
   app: { name: "Monet", description: "Claude seats and bills for Hack Club HQ teams" },
   nav: { label: "Main", team: "Your team", organization: "Hack Club", admin: "Admin" },
@@ -56,6 +58,11 @@ export const copy = {
     planLocksSeat: "This seat is paid for months ahead, so it cannot get smaller until that ends.",
     upgradeFirst: "Pay for the upgrade first, or undo it.",
     onlyOwnDonation: "A monthly donation can only pay for your own seat.",
+    connectFirst: "Connect your HCB account first.",
+    cannotSendRefund:
+      "Connect your own HCB account on the Billing page first. You have to be on the team of the organization that collects the money.",
+    alreadyLinked: "This person has already set up Monet.",
+    badLink: "This link no longer works. Ask your sponsor for a new one.",
     ownRefund: "Someone else has to approve a refund that goes to you.",
   },
   topbar: {
@@ -141,7 +148,12 @@ export const copy = {
     plan: "Change how it is paid",
     paidUntil: (day: string) => `Paid until ${formatLongDay(day)}`,
     openPlan: (months: number) => `${months} months ahead, not paid yet`,
-    donation: { active: "Monthly donation", waiting: "Monthly donation not started" },
+    donation: {
+      active: "Monthly donation",
+      waiting: "Monthly donation not started",
+      start: "Start donation",
+    },
+    notLinked: "Has not set up Monet yet",
   },
   add: {
     title: "Add member",
@@ -198,14 +210,14 @@ export const copy = {
       `${formatCents(cents)} now, with no discount. The seat cannot get smaller until it ends`,
     donation: "Monthly donation",
     donationDetail: (cents: number) =>
-      `${formatCents(cents)} a month from your own card, through HCB. The link comes when Monet goes live`,
+      `${formatCents(cents)} a month from your own card, through HCB. You start it on the next step`,
     submit: "Save",
     pay: (cents: number) => `Pay ${formatCents(cents)}`,
     done: (how: string | number) =>
       typeof how === "number"
         ? `The bill for ${how} months is ready`
         : how === "donation"
-          ? "Saved. Your donation link comes when Monet goes live"
+          ? "Saved. Now start the donation from your overview"
           : "Saved. If you started a monthly donation, stop it in HCB too",
   },
   purpose: {
@@ -269,10 +281,20 @@ export const copy = {
     sent: (code: string, day: string) => `${code}, sent ${formatDay(day)}`,
     noBills: { title: "No bills", description: "Bills you pay for show here." },
     noSources: {
-      title: "No HCB organizations",
-      description:
-        "Connecting one comes in a later step. Until then you would get a donation link.",
+      none: {
+        title: "HCB is not connected",
+        description: "Connect it to pay from an HCB organization, or pay each bill by card.",
+      },
+      broken: {
+        title: "No HCB organizations",
+        description: "Connect HCB again, then add one to pay from.",
+      },
+      connected: {
+        title: "No HCB organizations yet",
+        description: "Add one to pay your bills from it.",
+      },
     },
+    payByCard: "Pay by card",
     rank: { first: "Charged first", backup: "Backup", none: "Only where you pick it" },
     autopayOff: "Autopay is off",
     used: (cents: number, cap: number | null) =>
@@ -289,6 +311,75 @@ export const copy = {
     capBad: "Enter an amount such as 200 or 12.50.",
     submit: "Save",
     done: "Saved",
+  },
+  hcb: {
+    connect: "Connect HCB",
+    reconnect: "Connect HCB again",
+    broken: {
+      title: "HCB signed you out",
+      description: "Nothing can be charged until you connect it again.",
+    },
+    denied: { title: "HCB is not connected", description: "You canceled before it was done." },
+    failed: { title: "Could not connect HCB", description: "Nothing was changed. Try again." },
+    add: {
+      button: "Add organization",
+      title: "Add an HCB organization",
+      description:
+        "The first one you add is charged for every seat you pay for. A second one is the backup.",
+      legend: "Your organizations",
+      none: "There is nothing left to add. You have to be on an organization's team in HCB.",
+      submit: "Add",
+      done: (name: string) => `Added ${name}`,
+    },
+    disconnect: {
+      title: "Disconnect HCB?",
+      description:
+        "Your bills are no longer charged automatically. You can pay them by card, or connect again.",
+      submit: "Disconnect",
+      done: "HCB is disconnected",
+    },
+  },
+  pretendHcb: {
+    authorize: {
+      title: "Pretend HCB",
+      description:
+        "This is not the real HCB. Allowing this gives Monet two made-up organizations to practice with.",
+    },
+    allow: "Allow",
+    donate: {
+      title: "Pretend HCB donation",
+      description: "This is not the real HCB. No money moves, and no card is needed.",
+    },
+    name: "Name",
+    message: "Message",
+    amount: "Amount",
+    each: (amount: string, monthly: boolean) => (monthly ? `${amount} a month` : amount),
+    submit: "Donate",
+    donated: "Donated",
+    thanks: "Done. Monet counts it within an hour. You can close this page.",
+  },
+  setupLink: {
+    menu: "Make setup link",
+    title: (name: string) => `Setup link for ${name}`,
+    description:
+      "Send this to them only. Whoever opens it and signs in gets this seat in Monet. It works once, for 14 days, and replaces any earlier link.",
+    submit: "Make link",
+    done: "Done",
+  },
+  join: {
+    title: (name: string) => `Is this seat yours, ${name}?`,
+    description: (email: string, team: string, viewer: string) =>
+      `It is the Claude seat for ${email} on ${team}. It will belong to you, ${viewer}, in Monet.`,
+    submit: "Yes, this is mine",
+    done: "This seat is yours now",
+    bad: {
+      title: "This link does not work",
+      description: "It was used already, or is too old. Ask your sponsor for a new one.",
+    },
+    yours: {
+      title: (name: string) => `This link is for ${name}`,
+      description: "You sponsor this seat, so send them the link instead of opening it yourself.",
+    },
   },
   mcpPage: {
     tabs: { servers: "Servers", connect: "Connect this app" },
@@ -359,7 +450,15 @@ export const copy = {
       "bill.override": (who: string, about: string) =>
         `${who} let ${about} start before the bill was paid`,
       "plan.change": (who: string, about: string) => `${who} changed how ${about} is paid for`,
-      "donation.count": (_who: string, about: string) => `A monthly donation paid for ${about}`,
+      "donation.count": (_who: string, about: string) => `A donation paid for ${about}`,
+      "donation.close": (who: string) => `${who} dealt with a donation that fit no bill`,
+      "hcb.connect": (who: string) => `${who} connected HCB`,
+      "hcb.disconnect": (who: string) => `${who} disconnected HCB`,
+      "hcb.lost": () => "HCB signed someone out, so they have to connect again",
+      "source.add": (who: string) => `${who} added a funding source`,
+      "invoice.set": (who: string) => `${who} entered Claude's invoice`,
+      "seat.link": (who: string, about: string) => `${who} made a setup link for ${about}`,
+      "seat.claim": (who: string) => `${who} set up Monet with a setup link`,
       "refund.approve": (who: string) => `${who} approved a refund`,
       "prices.change": (who: string) => `${who} changed the seat prices`,
       "source.change": (who: string) => `${who} changed a funding source`,
@@ -379,6 +478,9 @@ export const copy = {
       seat_request: "a seat request to answer",
       mcp_approved: "their server was approved",
       mcp_declined: "their server was declined",
+      hcb_signed_out: "HCB signed them out",
+      queue_waiting: "seat changes that are waiting",
+      donations_unread: "donations Monet cannot see",
     } as Record<string, string>,
     message: (to: string, about: string) => `Slack message to ${to}: ${about}`,
   },
@@ -420,6 +522,16 @@ export const copy = {
       never_delivered: "Paid for, but never happened",
     },
     approve: "Approve",
+    byHand: "Paid by card, so refund it in HCB yourself",
+    markRefunded: "Mark as refunded",
+    refundedByHand: "Marked as refunded",
+    refused: "HCB turned it down",
+    donations: {
+      title: "Donations that fit no bill",
+      detail: (day: string) => `Came in on ${formatDay(day)}. Refund it in HCB, or ask who sent it`,
+      close: "Dealt with",
+      closed: "Taken off the list",
+    },
     approved: "Approved. Nothing is sent during the dry run",
     yours: "Someone else has to approve this",
   },
@@ -520,6 +632,15 @@ export const copy = {
     collected: "Collected",
     invoice: "Claude's invoice",
     noInvoice: "Not entered",
+    enterInvoice: {
+      button: "Enter invoice",
+      title: "Claude's invoice",
+      description:
+        "What Claude charged for this renewal. Monet compares it with what it collected.",
+      amount: "Amount in dollars",
+      submit: "Save",
+      done: "Saved the invoice",
+    },
     gap: "Difference",
     teams: "Teams",
     team: (sponsor: string, members: number) =>
@@ -538,7 +659,7 @@ export const copy = {
     renews: (day: string) => `Claude renews on ${formatLongDay(day)}.`,
     noSource: "HCB donation link",
     covers: (n: number, sources: number, renews: string) =>
-      `For ${seats(n)}, from ${sources} HCB ${sources === 1 ? "organization" : "organizations"}. Claude renews on ${formatLongDay(renews)}.`,
+      `For ${seats(n)}${sources === 0 ? "" : `, from ${sources} HCB ${sources === 1 ? "organization" : "organizations"}`}. Claude renews on ${formatLongDay(renews)}.`,
     next: "Your next bill",
     total: "Total",
     notOnBill: (n: number) =>
@@ -570,4 +691,60 @@ export const copy = {
     },
     renewal: { name: "Renewal", note: "" },
   } satisfies Record<StepId, { name: string; note: string }>,
+  /** What the bot says. Each one links to the page where it can be dealt with. */
+  slack: {
+    bill: (m) => ({
+      text: `Your bill ${m.code} for Claude is ${formatCents(m.cents ?? 0)}.`,
+      path: "/billing",
+    }),
+    renewal: (m) => ({
+      text: `Your Claude renewal is ${formatCents(m.cents ?? 0)}. It is charged in a few days if autopay is on.`,
+      path: "/",
+    }),
+    reminder: (m) => ({
+      text: `Your sponsor is reminding you to pay ${formatCents(m.cents ?? 0)} for your Claude seat.`,
+      path: "/billing",
+    }),
+    charge_failed: (m) => ({
+      text: `HCB did not accept a charge of ${formatCents(m.cents ?? 0)} for Claude (${m.code}).`,
+      path: "/billing",
+    }),
+    charge_held: (m) => ({
+      text: `Monet cannot charge ${formatCents(m.cents ?? 0)} for Claude (${m.code}). See what is stopping it.`,
+      path: "/billing",
+    }),
+    final_notice: (m) => ({
+      text: `Final notice: ${formatCents(m.cents ?? 0)} for Claude is still unpaid. Seats that are not paid for are suspended at renewal.`,
+      path: "/billing",
+    }),
+    suspended: (m) => ({
+      text: `A Claude seat was suspended because ${formatCents(m.cents ?? 0)} was not paid (${m.code}).`,
+      path: "/billing",
+    }),
+    team_move: () => ({
+      text: "A sponsor wants to move someone between your teams.",
+      path: "/team",
+    }),
+    seat_request: () => ({
+      text: "Someone on your team is asking for a different Claude seat.",
+      path: "/team",
+    }),
+    mcp_approved: (m) => ({ text: `${m.name} was approved.`, path: "/mcp-servers" }),
+    mcp_declined: (m) => ({ text: `${m.name} was declined.`, path: "/mcp-servers" }),
+    hcb_signed_out: () => ({
+      text: "HCB signed you out of Monet, so your bills cannot be charged. Connect it again.",
+      path: "/billing",
+    }),
+    queue_waiting: (m) => ({
+      text:
+        m.count === 1
+          ? "A seat change has waited for more than a day."
+          : `${m.count} seat changes have waited for more than a day.`,
+      path: "/admin/queue",
+    }),
+    donations_unread: () => ({
+      text: "Monet cannot see who donated for their seat. Someone on the team of the organization that collects the money has to connect HCB.",
+      path: "/billing",
+    }),
+  } satisfies Record<string, (message: Message) => { text: string; path: string }>,
 };

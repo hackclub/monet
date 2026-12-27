@@ -6,8 +6,8 @@ import { addDays, addMonths } from "../src/lib/billing/calendar";
 import {
   coverageOf,
   donationCode,
+  donationLink,
   isDonationExpected,
-  monthlyDonationLink,
 } from "../src/lib/billing/plans";
 import type { Seat } from "../src/lib/seats";
 import { jobScope } from "../src/server/actions/core";
@@ -29,7 +29,7 @@ import {
   refunds,
   teams,
 } from "../src/server/db/schema";
-import { createDatabase } from "./database";
+import { createDatabase, signInToHcb } from "./database";
 
 // Renewal is on the 26th. Bills go out on the 12th and are charged on the 15th.
 let database: Awaited<ReturnType<typeof createDatabase>>;
@@ -53,6 +53,7 @@ beforeEach(async () => {
   await db
     .insert(fundingSources)
     .values({ personId: row!.id, hcbOrgId: "org", label: "Org", rank: 1 });
+  await signInToHcb(db, row!.id);
 });
 
 /** Someone with a seat Robin pays for, or Robin's own seat. */
@@ -135,7 +136,12 @@ test("a plan reaches less far once months were refunded, but not while a refund 
 });
 
 test("a donation link carries the code where every monthly charge shows it", () => {
-  const link = monthlyDonationLink("http://localhost/start/example", "Robin", "CM-7", 2000);
+  const link = donationLink("http://localhost/start/example", {
+    donor: "Robin",
+    code: "CM-7",
+    cents: 2000,
+    monthly: true,
+  });
   const params = new URL(link).searchParams;
   expect(params.get("monthly")).toBe("true");
   expect(params.get("amount")).toBe("2000");
@@ -248,6 +254,7 @@ test("leaving during a plan offers back the months not used, once", async () => 
   expect(await refundRows()).toMatchObject([
     { billId: plan!.id, status: "waiting", amountCents: (plan!.amountCents / 6) * 5 },
   ]);
+  await signInToHcb(db, operator.personId, true);
   await as("2027-03-01", operator).admin.approveRefund({ refundId: (await refundRows())[0]!.id });
   await run("2027-03-02");
   expect(await refundRows()).toHaveLength(1);

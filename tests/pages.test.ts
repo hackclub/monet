@@ -44,7 +44,7 @@ test("someone new gets every page they may open, with nothing on it", async () =
   const { pages } = as("Newcomer");
   expect((await pages.overview()).seats).toEqual([]);
   expect((await pages.team()).seats).toEqual([]);
-  expect(await pages.billing()).toEqual({ bills: [], sources: [] });
+  expect(await pages.billing()).toEqual({ hcb: "none", bills: [], sources: [] });
   expect((await pages.mcpServers()).mine).toEqual([]);
   expect(await pages.activity()).toEqual([]);
 });
@@ -81,7 +81,7 @@ test("bills belong to whoever pays them", async () => {
   const { bills, sources } = await robin().pages.billing();
   expect(new Set(bills.map((b) => b.payer))).toEqual(new Set(["Robin Vale"]));
   expect(sources.map((s) => [s.label, s.rank, s.chargedCents])).toEqual([
-    ["Lighthouse Program", 1, 0],
+    ["Lighthouse Program", 1, 1755],
     ["Reading Room", 2, 0],
   ]);
   expect((await as("Theo Lind").pages.billing()).bills).toEqual([]);
@@ -208,8 +208,10 @@ test("activity shows people only what is theirs, and a sponsor only while someon
 });
 
 test("every logged action and every message has words on the activity page", () => {
-  const code = readdirSync("src/server/actions")
-    .map((file) => readFileSync(`src/server/actions/${file}`, "utf8"))
+  const code = ["src/server/actions", "src/server/hcb"]
+    .flatMap((folder) => readdirSync(folder).map((file) => `${folder}/${file}`))
+    .concat("src/server/jobs.ts")
+    .map((file) => readFileSync(file, "utf8"))
     .join("\n");
   const found = (pattern: RegExp) => new Set([...code.matchAll(pattern)].map((match) => match[1]!));
   const actions = found(/action: "([a-z]+\.[a-z]+)"/g);

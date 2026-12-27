@@ -1,6 +1,6 @@
 // The daily billing job. It works out what should be true today and changes only what is not, so a
 // second run on the same day does nothing, and a missed day is caught up on the next one.
-import { and, asc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, lt, lte, sql } from "drizzle-orm";
 
 import {
   billNotices,
@@ -25,16 +25,16 @@ import {
   claudeAccounts,
   cycles,
   donations,
-  fundingSources,
   memberships,
   monthlyDonations,
   paymentBatchBills,
   paymentBatches,
+  people,
   refunds,
   seatTasks,
 } from "~/server/db/schema";
-import { audit, currentCycle, jobScope, readPrices, type Scope, type Tx } from "./core";
-import { notify, startCharge } from "./payments";
+import { audit, currentCycle, enqueue, jobScope, readPrices, type Scope, type Tx } from "./core";
+import { notify, startCharge, usableSources } from "./payments";
 import { proposePlanRefunds, readPlans } from "./plans";
 import { billSeat, holdsSeat, leaveSeat, moveToSeat } from "./seats";
 
@@ -80,6 +80,7 @@ export function runDailyBilling(db: Db, today: string) {
       finalNotices: await sendFinalNotices(scope, isExpected),
       refundsToApprove: await proposeRefunds(scope, cycle, prices, plans),
     };
+    await warnAboutQueue(scope);
     if (Object.values(done).some((count) => count > 0))
       await audit(scope, { action: "billing.daily", target: cycle.id, after: { today, ...done } });
     return done;
@@ -340,7 +341,7 @@ const cyclesWithOpenBills = async (tx: Tx) =>
 async function chargeDue(scope: Scope, isExpected: Expected) {
   const { tx, today } = scope;
   const members = new Map((await currentMembers(tx)).map((m) => [m.account.id, m]));
-  const sources = await tx.select().from(fundingSources);
+  const sources = await usableSources(tx);
   let charges = 0;
   let held = 0;
   for (const cycle of await cyclesWithOpenBills(tx)) {
@@ -418,6 +419,26 @@ async function chargeDue(scope: Scope, isExpected: Expected) {
     held += news.length;
   }
   return { charges, held };
+}
+
+/** Once a day while a seat change has waited for more than a day. */
+async function warnAboutQueue({ tx, today }: Scope) {
+  const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  const count = await tx.$count(
+    seatTasks,
+    and(eq(seatTasks.status, "open"), lt(seatTasks.createdAt, yesterday)),
+  );
+  if (count === 0) return;
+  const admins = await tx
+    .select({ id: people.id })
+    .from(people)
+    .where(inArray(people.role, ["operator", "owner"]));
+  for (const { id } of admins)
+    await enqueue(tx, {
+      channel: "slack",
+      key: `queue:${id}:${today}`,
+      payload: { to: id, notice: "queue_waiting", count },
+    });
 }
 
 /** The last warning goes to the payer and the person whose seat it is, one message each. */
