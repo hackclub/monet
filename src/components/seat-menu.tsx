@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { ActionDialog, type DialogControl } from "~/components/action-dialog";
 import { canChoosePlan, PlanDialog } from "~/components/plan-dialog";
+import { SetupLinkDialog } from "~/components/setup-link";
 import { useChange } from "~/components/use-change";
 import { copy } from "~/lib/copy";
 import type { Seat } from "~/lib/seats";
@@ -12,7 +13,7 @@ import type { Choices } from "~/server/views/pages";
 import type { PriceView, SeatView } from "~/server/views/seats";
 import { api } from "~/trpc/react";
 
-type Which = "purpose" | "seat" | "plan" | "payer" | "move" | "suspend" | "remove";
+type Which = "link" | "purpose" | "seat" | "plan" | "payer" | "move" | "suspend" | "remove";
 type Props = { seat: SeatView; options: Choices; me: string; operator?: boolean };
 
 /** Everything a sponsor or operator can do with one seat. */
@@ -31,6 +32,7 @@ export function SeatMenu({ seat, options, me, operator = false }: Props) {
   const holdsSeat = ["active", "invited", "queued"].includes(seat.status);
   const { key: seatKey, ...seatDialog } = control("seat");
   const { key: purposeKey, ...purposeDialog } = control("purpose");
+  const { key: linkKey, ...linkDialog } = control("link");
   const { key: planKey, ...planDialog } = control("plan");
   const { key: payerKey, ...payerDialog } = control("payer");
   const { key: moveKey, ...moveDialog } = control("move");
@@ -64,6 +66,9 @@ export function SeatMenu({ seat, options, me, operator = false }: Props) {
               {seat.purpose ? copy.seatMenu.purpose : copy.seatMenu.addPurpose}
             </DropdownMenu.Item>
           )}
+          {!seat.linked && seat.status !== "removed" && (
+            <DropdownMenu.Item onClick={show("link")}>{copy.setupLink.menu}</DropdownMenu.Item>
+          )}
           <DropdownMenu.Item onClick={show("payer")}>{copy.seatMenu.payer}</DropdownMenu.Item>
           <DropdownMenu.Item onClick={show("move")}>{copy.seatMenu.move}</DropdownMenu.Item>
           <DropdownMenu.Separator />
@@ -77,6 +82,7 @@ export function SeatMenu({ seat, options, me, operator = false }: Props) {
       </DropdownMenu>
       <ChangeSeatDialog key={seatKey} {...seatDialog} seat={seat} prices={options.prices} />
       <PurposeDialog key={purposeKey} {...purposeDialog} seat={seat} />
+      <SetupLinkDialog key={linkKey} {...linkDialog} seat={seat} />
       <PlanDialog key={planKey} {...planDialog} seat={seat} prices={options.prices} />
       <PayerDialog key={payerKey} {...payerDialog} seat={seat} options={options} />
       <MoveDialog key={moveKey} {...moveDialog} seat={seat} options={options} operator={operator} />

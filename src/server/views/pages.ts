@@ -3,10 +3,13 @@ import { and, asc, desc, eq, exists, gte, inArray, isNull, lte, ne, or, sql } fr
 import { alias } from "drizzle-orm/pg-core";
 
 import { cycleOn } from "~/lib/billing/calendar";
-import { covers } from "~/lib/billing/plans";
+import { covers, donationLink } from "~/lib/billing/plans";
 import { dayInNewYork, daysBetween } from "~/lib/format";
 import { atLeast } from "~/lib/roles";
+import { copy } from "~/lib/copy";
 import { SEAT_LIMIT } from "~/lib/seats";
+import { paidByTransfer } from "~/server/actions/money";
+import { usableSources } from "~/server/actions/payments";
 import { readPlans } from "~/server/actions/plans";
 import { readMismatches } from "~/server/actions/queue";
 import { countTakenSeats } from "~/server/actions/seats";
@@ -15,7 +18,9 @@ import {
   bills,
   claudeAccounts,
   cycles,
+  donations,
   fundingSources,
+  hcbConnections,
   mcpRequests,
   memberships,
   outbox,
@@ -28,6 +33,8 @@ import {
   teamMoves,
   teams,
 } from "~/server/db/schema";
+import { getHcb } from "~/server/hcb";
+import type { Notice } from "~/server/slack";
 import { billViews, cycleView, priceView, seatViews, type ViewContext } from "./seats";
 
 const RECENT = 5;
@@ -135,13 +142,15 @@ export type TeamData = Awaited<ReturnType<typeof teamPage>>;
 export async function billingPage(ctx: ViewContext) {
   const me = ctx.viewer.personId;
   const { renewsOn } = cycleOn(ctx.today);
-  const [billRows, sources, charged] = await Promise.all([
+  const [billRows, sources, usable, [connection], charged] = await Promise.all([
     billViews(ctx, eq(bills.payerId, me), LONG_LIST),
     ctx.db
       .select()
       .from(fundingSources)
       .where(eq(fundingSources.personId, me))
       .orderBy(asc(fundingSources.rank), asc(fundingSources.label)),
+    usableSources(ctx.db, eq(fundingSources.personId, me)),
+    ctx.db.select().from(hcbConnections).where(eq(hcbConnections.personId, me)),
     ctx.db
       .select({
         sourceId: paymentBatches.sourceId,
@@ -159,8 +168,27 @@ export async function billingPage(ctx: ViewContext) {
       )
       .groupBy(paymentBatches.sourceId),
   ]);
+  const page = getHcb(ctx.db).donationPage;
+  const hasSource = usable.some((source) => source.rank !== null);
   return {
-    bills: billRows,
+    hcb: !connection
+      ? ("none" as const)
+      : connection.brokenAt
+        ? ("broken" as const)
+        : ("connected" as const),
+    bills: billRows.map((bill) => ({
+      ...bill,
+      /** Paying by card is for people without an HCB organization to charge. */
+      payLink:
+        bill.status === "open" && !hasSource
+          ? donationLink(page, {
+              donor: ctx.viewer.name,
+              code: bill.code,
+              cents: bill.cents,
+              monthly: false,
+            })
+          : null,
+    })),
     sources: sources.map(({ id, label, rank, monthlyCapCents, autopay }) => ({
       id,
       label,
@@ -224,6 +252,9 @@ export async function mcpRequestsPage(ctx: ViewContext) {
   };
 }
 export type McpRequestsData = Awaited<ReturnType<typeof mcpRequestsPage>>;
+
+const messageWords = (payload: Notice) =>
+  copy.slack[payload.notice as keyof typeof copy.slack]?.(payload).text ?? null;
 
 /** Someone's own seat, their own actions, and their team while each person was on it. */
 export async function activityPage(ctx: ViewContext) {
@@ -300,6 +331,7 @@ export async function activityPage(ctx: ViewContext) {
       about: member ?? server,
       at: entry.createdAt,
       sent: true,
+      text: null,
     })),
     ...messages.map(({ message, to }) => ({
       id: message.id,
@@ -309,6 +341,7 @@ export async function activityPage(ctx: ViewContext) {
       about: to,
       at: message.createdAt,
       sent: message.sentAt !== null,
+      text: messageWords(message.payload as Notice),
     })),
   ]
     .toSorted((a, b) => b.at.getTime() - a.at.getTime())
@@ -320,50 +353,63 @@ export type ActivityItem = Awaited<ReturnType<typeof activityPage>>[number];
 export async function queuePage(ctx: ViewContext) {
   const { db, today, viewer } = ctx;
   const age = (created: Date) => Math.max(0, daysBetween(dayInNewYork(created), today));
-  const [tasks, unpaid, refundRows, moves, list, toCheck, allTeams] = await Promise.all([
-    db
-      .select({
-        task: seatTasks,
-        name: people.name,
-        email: claudeAccounts.claudeEmail,
-        purpose: memberships.purpose,
-      })
-      .from(seatTasks)
-      .innerJoin(claudeAccounts, eq(claudeAccounts.id, seatTasks.accountId))
-      .innerJoin(people, eq(people.id, claudeAccounts.personId))
-      .leftJoin(
-        memberships,
-        and(eq(memberships.accountId, claudeAccounts.id), isNull(memberships.endsAt)),
-      )
-      .where(eq(seatTasks.status, "open"))
-      .orderBy(asc(seatTasks.createdAt)),
-    db
-      .select({ bill: bills, name: people.name })
-      .from(bills)
-      .innerJoin(claudeAccounts, eq(claudeAccounts.id, bills.accountId))
-      .innerJoin(people, eq(people.id, claudeAccounts.personId))
-      .where(
-        and(
-          inArray(bills.kind, ["upgrade", "new_seat"]),
-          inArray(bills.status, ["open", "charging"]),
-          isNull(bills.seatTaskId),
-        ),
-      )
-      .orderBy(asc(bills.createdAt)),
-    db
-      .select({ refund: refunds, bill: bills, name: people.name })
-      .from(refunds)
-      .innerJoin(bills, eq(bills.id, refunds.billId))
-      .innerJoin(people, eq(people.id, bills.payerId))
-      .where(eq(refunds.status, "waiting"))
-      .orderBy(asc(refunds.createdAt)),
-    moveViews(ctx, false),
-    readMismatches(db),
-    db.$count(seatTasks, eq(seatTasks.status, "clicked")),
-    db.select({ id: teams.id, name: teams.name }).from(teams).orderBy(asc(teams.name)),
-  ]);
+  const [tasks, unpaid, refundRows, moves, list, toCheck, allTeams, oddDonations] =
+    await Promise.all([
+      db
+        .select({
+          task: seatTasks,
+          name: people.name,
+          email: claudeAccounts.claudeEmail,
+          purpose: memberships.purpose,
+        })
+        .from(seatTasks)
+        .innerJoin(claudeAccounts, eq(claudeAccounts.id, seatTasks.accountId))
+        .innerJoin(people, eq(people.id, claudeAccounts.personId))
+        .leftJoin(
+          memberships,
+          and(eq(memberships.accountId, claudeAccounts.id), isNull(memberships.endsAt)),
+        )
+        .where(eq(seatTasks.status, "open"))
+        .orderBy(asc(seatTasks.createdAt)),
+      db
+        .select({ bill: bills, name: people.name })
+        .from(bills)
+        .innerJoin(claudeAccounts, eq(claudeAccounts.id, bills.accountId))
+        .innerJoin(people, eq(people.id, claudeAccounts.personId))
+        .where(
+          and(
+            inArray(bills.kind, ["upgrade", "new_seat"]),
+            inArray(bills.status, ["open", "charging"]),
+            isNull(bills.seatTaskId),
+          ),
+        )
+        .orderBy(asc(bills.createdAt)),
+      db
+        .select({ refund: refunds, bill: bills, name: people.name })
+        .from(refunds)
+        .innerJoin(bills, eq(bills.id, refunds.billId))
+        .innerJoin(people, eq(people.id, bills.payerId))
+        .where(eq(refunds.status, "waiting"))
+        .orderBy(asc(refunds.createdAt)),
+      moveViews(ctx, false),
+      readMismatches(db),
+      db.$count(seatTasks, eq(seatTasks.status, "clicked")),
+      db.select({ id: teams.id, name: teams.name }).from(teams).orderBy(asc(teams.name)),
+      db
+        .select()
+        .from(donations)
+        .where(and(isNull(donations.billId), isNull(donations.closedById)))
+        .orderBy(asc(donations.receivedOn)),
+    ]);
+  const byTransfer = await Promise.all(refundRows.map(({ bill }) => paidByTransfer(db, bill.id)));
   return {
     ...list,
+    donations: oddDonations.map((row) => ({
+      id: row.hcbDonationId,
+      code: row.code ?? "",
+      cents: row.amountCents,
+      on: row.receivedOn,
+    })),
     /** Changes an admin says are done, which the next member list checks. */
     toCheck,
     teams: allTeams,
@@ -387,13 +433,16 @@ export async function queuePage(ctx: ViewContext) {
       cents: bill.amountCents,
       name,
     })),
-    refunds: refundRows.map(({ refund, bill, name }) => ({
+    refunds: refundRows.map(({ refund, bill, name }, i) => ({
       id: refund.id,
       cents: refund.amountCents,
       reason: refund.reason,
       code: bill.code,
       to: name,
       mine: bill.payerId === viewer.personId,
+      /** A card donation can only be refunded in HCB itself. */
+      byHand: !byTransfer[i],
+      refused: refund.refusedOn !== null,
     })),
     moves,
   };
@@ -459,7 +508,7 @@ export async function adminPage(ctx: ViewContext) {
       tasks: queue.tasks.length,
       oldestDays: queue.tasks[0]?.days ?? 0,
       moves: queue.moves.length,
-      refunds: queue.refunds.length,
+      refunds: queue.refunds.length + queue.donations.length,
       mismatches: queue.mismatches.length + queue.unknown.length,
       mcp: mcpWaiting,
     },

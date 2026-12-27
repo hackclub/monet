@@ -56,12 +56,15 @@ export const isDonationExpected = (lastPaidOn: string | null, today: string) =>
   lastPaidOn !== null && today <= addDays(addMonths(lastPaidOn, 1), 2);
 
 /**
- * Turns HCB's donation page into a monthly one. HCB copies the donor's name onto every charge but
- * the message onto the first one only, so the code goes in both.
+ * Fills in HCB's donation page. HCB copies the donor's name onto every charge of a monthly donation
+ * but the message onto the first one only, so the code goes in both.
  */
-export function monthlyDonationLink(page: string, donor: string, code: string, cents: number) {
+export function donationLink(
+  page: string,
+  { donor, code, cents, monthly }: { donor: string; code: string; cents: number; monthly: boolean },
+) {
   const url = new URL(page);
-  url.searchParams.set("monthly", "true");
+  if (monthly) url.searchParams.set("monthly", "true");
   url.searchParams.set("amount", String(cents));
   url.searchParams.set("name", `${donor} [${code}]`);
   url.searchParams.set("message", `Claude seat [${code}]`);

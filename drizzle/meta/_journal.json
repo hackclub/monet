@@ -50,6 +50,13 @@
       "when": 1798325420985,
       "tag": "0006_member_list",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798328995698,
+      "tag": "0007_hcb_and_slack",
+      "breakpoints": true
     }
   ]
 }

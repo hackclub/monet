@@ -62,6 +62,9 @@ export const claudeAccounts = pgTable(
     /** The renewal it waits for. Asked on renewal day itself, that is the next one. */
     renewalSeatFrom: date("renewal_seat_from"),
     lastSeenInCsvAt: timestamp("last_seen_in_csv_at", { withTimezone: true }),
+    /** For the link that connects this seat to the person it is for. Only its hash is kept. */
+    setupTokenHash: text("setup_token_hash").unique(),
+    setupExpiresAt: timestamp("setup_expires_at", { withTimezone: true }),
     createdAt: createdAt(),
   },
   (t) => [
@@ -77,6 +80,24 @@ export const teams = pgTable("teams", {
     .unique()
     .references(() => people.id),
   name: text("name").notNull(),
+  createdAt: createdAt(),
+});
+
+/** Someone's own HCB login. Monet only moves money that this person could move. */
+export const hcbConnections = pgTable("hcb_connections", {
+  id: id(),
+  personId: text("person_id")
+    .notNull()
+    .unique()
+    .references(() => people.id),
+  hcbUserId: text("hcb_user_id").notNull(),
+  accessTokenEnc: text("access_token_enc").notNull(),
+  refreshTokenEnc: text("refresh_token_enc").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  /** On the team of the organization that collects the money, so able to send refunds from it. */
+  onClearinghouse: boolean("on_clearinghouse").notNull(),
+  /** Set when HCB stops accepting it. The person has to connect again. */
+  brokenAt: timestamp("broken_at", { withTimezone: true }),
   createdAt: createdAt(),
 });
 
@@ -342,7 +363,11 @@ export const paymentAttempts = pgTable("payment_attempts", {
   batchId: text("batch_id")
     .notNull()
     .references(() => paymentBatches.id),
+  /** Saved just before the transfer is sent. From then on it may exist, whatever happens. */
+  sentAt: timestamp("sent_at", { withTimezone: true }),
   hcbTransferId: text("hcb_transfer_id").unique(),
+  /** The line in the sender's ledger, which is how HCB says how a transfer is going. */
+  hcbTransactionId: text("hcb_transaction_id"),
   status: text("status", { enum: ["pending", "unknown", "completed", "failed"] }).notNull(),
   startedAt: createdAt(),
   finishedAt: timestamp("finished_at", { withTimezone: true }),
@@ -363,6 +388,12 @@ export const refunds = pgTable(
       .notNull()
       .default("waiting"),
     approvedById: text("approved_by_id").references(() => people.id),
+    /** As for payment_attempts. */
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    hcbTransferId: text("hcb_transfer_id").unique(),
+    hcbTransactionId: text("hcb_transaction_id"),
+    /** HCB turned it down, so it waits for an operator again. */
+    refusedOn: date("refused_on"),
     createdAt: createdAt(),
   },
   (t) => [
@@ -405,17 +436,15 @@ export const monthlyDonations = pgTable(
   ],
 );
 
-/** Each donation counts once. */
+/** Each donation counts once. One with no bill had a code that fits nothing, so an admin looks. */
 export const donations = pgTable(
   "donations",
   {
     hcbDonationId: text("hcb_donation_id").primaryKey(),
-    monthlyId: text("monthly_id")
-      .notNull()
-      .references(() => monthlyDonations.id),
-    billId: text("bill_id")
-      .notNull()
-      .references(() => bills.id),
+    monthlyId: text("monthly_id").references(() => monthlyDonations.id),
+    billId: text("bill_id").references(() => bills.id),
+    code: text("code"),
+    closedById: text("closed_by_id").references(() => people.id),
     amountCents: integer("amount_cents").notNull(),
     receivedOn: date("received_on").notNull(),
     createdAt: createdAt(),
@@ -484,6 +513,8 @@ export const outbox = pgTable(
     /** Doing the same thing twice writes one row, so nothing is sent twice. */
     dedupeKey: text("dedupe_key").notNull().unique(),
     dryRun: boolean("dry_run").notNull(),
+    /** Given to Slack, or to its stand-in during the dry run. */
+    handledAt: timestamp("handled_at", { withTimezone: true }),
     sentAt: timestamp("sent_at", { withTimezone: true }),
     error: text("error"),
     createdAt: createdAt(),

@@ -13,6 +13,7 @@
     "test": "bun test",
     "smoke": "scripts/smoke.sh",
     "billing:daily": "bun ./commands/billing-daily",
+    "hcb:sync": "bun ./commands/hcb-sync",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "bun ./commands/migrate",
     "db:seed": "bun ./commands/seed",

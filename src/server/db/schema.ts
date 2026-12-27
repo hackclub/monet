@@ -4,6 +4,7 @@ import { boolean, index, pgTable, text, timestamp, uniqueIndex } from "drizzle-o
 import { people } from "./monet";
 
 export * from "./monet";
+export * from "../hcb/pretend-tables";
 
 const day = (name: string) => timestamp(name, { withTimezone: true });
 const createdAt = () => day("created_at").notNull().defaultNow();

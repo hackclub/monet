@@ -438,11 +438,8 @@ describe("admin actions", () => {
       as(other).admin.approveRefund(input),
     ]);
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
-    const sent = await db
-      .select()
-      .from(outbox)
-      .where(eq(outbox.dedupeKey, `refund:${refund!.id}`));
-    expect(sent).toMatchObject([{ channel: "hcb", dryRun: true, sentAt: null }]);
+    const [saved] = await db.select().from(refunds).where(eq(refunds.id, refund!.id));
+    expect(saved).toMatchObject({ status: "sent", approvedById: other.personId });
   });
 
   test("only an owner changes prices, and new bills use them", async () => {

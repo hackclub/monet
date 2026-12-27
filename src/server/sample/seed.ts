@@ -3,6 +3,9 @@ import { cycleOn, isCollecting, addDays, scheduleFor } from "~/lib/billing/calen
 import type { Role } from "~/lib/roles";
 import { SEAT_CENTS, type Seat } from "~/lib/seats";
 import type { Db } from "~/server/db";
+import { saveLogin } from "~/server/hcb/connections";
+import { setUpPretendUser, tokensFor } from "~/server/hcb/pretend";
+import { pretendMembers, pretendOrganizations } from "~/server/hcb/pretend-tables";
 import {
   auditLog,
   bills,
@@ -70,9 +73,12 @@ export function seed(db: Db, today: string) {
       throw new Error("This database already has seats in it, so nothing was added.");
     const ids: Record<string, string> = {};
     const accounts: Record<string, string> = {};
+    let refundSource: string | undefined;
     const teamIds: Record<string, string> = {};
     const person = async (name: string, role: Role = "member") => {
-      const [row] = await tx.insert(people).values({ name, role }).returning();
+      // Sponsors have signed in before. The people they added have not.
+      const hcaId = role === "member" ? null : `sample!${name}`;
+      const [row] = await tx.insert(people).values({ name, role, hcaId }).returning();
       return (ids[name] = row!.id);
     };
     const cycle = cycleOn(today);
@@ -97,6 +103,21 @@ export function seed(db: Db, today: string) {
           })),
         )
         .returning();
+      refundSource ??= sourceRows[0]!.id;
+      const admin = role === "operator";
+      await setUpPretendUser(tx, { personId: sponsorId, name: sponsor, admin });
+      await tx
+        .insert(pretendOrganizations)
+        .values(sourceRows.map((s) => ({ id: s.hcbOrgId, name: s.label, balanceCents: 100_000 })));
+      await tx
+        .insert(pretendMembers)
+        .values(sourceRows.map((s) => ({ organizationId: s.hcbOrgId, userId: sponsorId })));
+      await saveLogin(tx, {
+        personId: sponsorId,
+        hcbUserId: sponsorId,
+        onClearinghouse: admin,
+        tokens: tokensFor(sponsorId),
+      });
       const paidBefore: { id: string; cents: number }[] = [];
       const everyone: Sample[] = [{ name: sponsor, seat: "premium" }, ...members];
       for (const { name: member, seat, status = "active", pays, paid } of everyone) {
@@ -196,6 +217,20 @@ export function seed(db: Db, today: string) {
         billedOn: cycle.startsOn,
       })
       .returning();
+    const [charge] = await tx
+      .insert(paymentBatches)
+      .values({
+        cycleId: now!.id,
+        sourceId: refundSource!,
+        kind: "upgrade",
+        role: "first",
+        amountCents: 1755,
+        status: "completed",
+      })
+      .returning();
+    await tx
+      .insert(paymentBatchBills)
+      .values({ batchId: charge!.id, billId: refunded!.id, settled: true });
     await tx
       .insert(refunds)
       .values({ billId: refunded!.id, amountCents: 1755, reason: "never_delivered" });

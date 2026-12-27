@@ -23,7 +23,7 @@ import {
   seatTasks,
   teams,
 } from "../src/server/db/schema";
-import { createDatabase } from "./database";
+import { createDatabase, signInToHcb } from "./database";
 
 // Renewal is on January 26. The usual steps are on the 12th, 15th, 17th, 18th, 20th and 21st.
 let database: Awaited<ReturnType<typeof createDatabase>>;
@@ -56,6 +56,7 @@ async function sponsor({ sources = 2, autopay = true, cap = null }: Options = {}
       autopay,
       monthlyCapCents: cap,
     });
+  await signInToHcb(db, personId);
   return { id: name, personId, name, role: "sponsor" } satisfies Viewer;
 }
 /** Someone who has been in Claude for a while. */

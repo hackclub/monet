@@ -7,10 +7,12 @@ import { planRenewalBills, seatAtRenewal, type Bill } from "~/lib/billing/bills"
 import { cycleOn, fullDaysLeft, scheduleFor, type StepId } from "~/lib/billing/calendar";
 import { firstSource } from "~/lib/billing/charges";
 import { proratedCents } from "~/lib/billing/prices";
-import { planCredits, type PlanMonths } from "~/lib/billing/plans";
+import { donationLink, planCredits, type PlanMonths } from "~/lib/billing/plans";
 import type { Refund } from "~/lib/billing/refunds";
 import { readPrices } from "~/server/actions/core";
+import { usableSources } from "~/server/actions/payments";
 import { readPlans } from "~/server/actions/plans";
+import { getHcb } from "~/server/hcb";
 import type { Context, Viewer } from "~/server/api/trpc";
 import {
   bills,
@@ -36,6 +38,7 @@ export async function seatViews({ db, today, viewer }: ViewContext, where?: SQL)
       account: claudeAccounts,
       membership: memberships,
       name: people.name,
+      hcaId: people.hcaId,
       team: teams,
       sponsor: sponsors.name,
       payer: payers.name,
@@ -65,7 +68,7 @@ export async function seatViews({ db, today, viewer }: ViewContext, where?: SQL)
       .from(refunds)
       .innerJoin(bills, eq(bills.id, refunds.billId))
       .where(inArray(bills.accountId, accountIds)),
-    db.select().from(fundingSources).where(inArray(fundingSources.personId, payerIds)),
+    usableSources(db, inArray(fundingSources.personId, payerIds)),
     readPlans(db, accountIds),
     db
       .select()
@@ -81,7 +84,7 @@ export async function seatViews({ db, today, viewer }: ViewContext, where?: SQL)
 
   const credits = planCredits(plans, renewsOn, prices);
 
-  return rows.map(({ account, membership, name, team, sponsor, payer }) => {
+  return rows.map(({ account, membership, name, hcaId, team, sponsor, payer }) => {
     const { payerId } = membership;
     const mine = billRows.flatMap(({ bill }) =>
       bill.accountId === account.id ? [{ ...bill, cents: bill.amountCents } satisfies Bill] : [],
@@ -123,6 +126,18 @@ export async function seatViews({ db, today, viewer }: ViewContext, where?: SQL)
       /** The first renewal that months paid ahead do not cover. */
       paidUntil: plans.find((p) => p.accountId === account.id && p.until > today)?.until ?? null,
       donation: donation ? (donation.status as "waiting" | "active") : null,
+      /** Where to start the monthly donation. Only the donor gets it. */
+      donationLink:
+        donation?.status === "waiting" && donation.payerId === viewer.personId
+          ? donationLink(getHcb(db).donationPage, {
+              donor: viewer.name,
+              code: donation.code,
+              cents: donation.amountCents,
+              monthly: true,
+            })
+          : null,
+      /** Whether this person has signed in to Monet and it knows the seat is theirs. */
+      linked: hcaId !== null,
       renews: seatAtRenewal({ ...account, payerId }) !== null,
       team: { id: team.id, name: team.name, sponsorId: team.sponsorId, sponsor },
       purpose: membership.purpose,

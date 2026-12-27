@@ -29,7 +29,12 @@ export function ActivityView({ items }: { items: ActivityItem[] }) {
             <time dateTime={day}>{formatLongDay(day)}</time>
           </h2>
           <GlideList items={list} itemKey={(item) => item.id}>
-            {(item) => <RowText title={describe(item)}>{!item.sent && text.notSent}</RowText>}
+            {(item) => (
+              <RowText title={describe(item)}>
+                {item.text && <span>{item.text}</span>}
+                {!item.sent && <span>{text.notSent}</span>}
+              </RowText>
+            )}
           </GlideList>
         </section>
       ))}

@@ -29,8 +29,8 @@ export const Page = ({ children }: { children: React.ReactNode }) => (
 );
 
 type Tab = { value: string; label: string; count?: number; content: React.ReactNode };
-export function PageTabs({ tabs }: { tabs: [Tab, ...Tab[]] }) {
-  const [value, setValue] = useState(tabs[0].value);
+export function PageTabs({ tabs, start }: { tabs: [Tab, ...Tab[]]; start?: string }) {
+  const [value, setValue] = useState(start ?? tabs[0].value);
   return (
     <div className="enter grid grid-cols-[minmax(0,1fr)] gap-6 [--i:1]">
       <Tabs

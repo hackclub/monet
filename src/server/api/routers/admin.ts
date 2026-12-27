@@ -1,7 +1,8 @@
 import { z } from "zod";
 
 import { pricesSchema } from "~/server/actions/core";
-import { approveRefund, setPrices } from "~/server/actions/money";
+import { closeDonation } from "~/server/actions/donations";
+import { approveRefund, setInvoice, setPrices } from "~/server/actions/money";
 import { checkList, completeTask, importList, queueFix } from "~/server/actions/queue";
 import { adoptMembers, openTaskEarly } from "~/server/actions/seats";
 import { createTRPCRouter, procedureFor } from "~/server/api/trpc";
@@ -35,6 +36,12 @@ export const adminRouter = createTRPCRouter({
   approveRefund: procedureFor("approveRefund")
     .input(z.object({ refundId: z.uuid() }))
     .mutation(({ ctx, input }) => approveRefund(ctx, input)),
+  closeDonation: procedureFor("workQueue")
+    .input(z.object({ hcbDonationId: z.string().max(100) }))
+    .mutation(({ ctx, input }) => closeDonation(ctx, input)),
+  setInvoice: procedureFor("workQueue")
+    .input(z.object({ cents: z.int().min(0).max(100_000_000) }))
+    .mutation(({ ctx, input }) => setInvoice(ctx, input)),
   openTaskEarly: procedureFor("workQueue")
     .input(z.object({ billId: z.uuid() }))
     .mutation(({ ctx, input }) => openTaskEarly(ctx, input)),

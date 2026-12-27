@@ -21,6 +21,9 @@ export function SeatDetail({ seat, renewsOn }: { seat: SeatView; renewsOn: strin
       {seat.openPlan && <Flag>{copy.seatMenu.openPlan(seat.openPlan)}</Flag>}
       {seat.upgradeTo && <Flag>{copy.seatMenu.upgrading}</Flag>}
       {needsPurpose(seat) && <Flag>{copy.seatMenu.noPurpose}</Flag>}
+      {!seat.linked && seat.payer.id === seat.personId && seat.status !== "removed" && (
+        <Flag>{copy.seatMenu.notLinked}</Flag>
+      )}
       {seat.status !== "active" && (
         <Flag tone={seat.status === "suspended" ? "danger" : "warning"}>
           {copy.status[seat.status]}

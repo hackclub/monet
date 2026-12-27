@@ -19,6 +19,8 @@ Open http://localhost:3000. To fill an empty local database with invented teams,
 
 `bun run billing:daily` does one day of billing: it sends bills, starts charges, warns people, suspends unpaid seats and lists refunds. Everything it would send is written down as a dry run. With a local database, `--date 2027-01-15` pretends it is another day.
 
+`bun run hcb:sync` asks HCB how transfers are going, counts donations and hands messages to Slack. HCB and Slack are stand-ins that live in the local database: connecting HCB on the Billing page opens a page that says it is pretend, and no money moves.
+
 ## Sign-in
 
 Monet only signs people in with Hack Club Auth. Create an app at https://auth.hackclub.com with:

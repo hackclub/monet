@@ -1,5 +1,5 @@
 "use client";
-import { Button } from "@cloudflare/kumo";
+import { Button, LinkButton } from "@cloudflare/kumo";
 import { ClockIcon, WarningIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 
@@ -110,6 +110,11 @@ export function YourSeat({
       {seat.openPlan && <Flag>{copy.seatMenu.openPlan(seat.openPlan)}</Flag>}
       {seat.renews && (
         <div className="mt-2 flex flex-wrap gap-2">
+          {seat.donationLink && (
+            <LinkButton size="sm" variant="primary" href={seat.donationLink} external>
+              {copy.seatMenu.donation.start}
+            </LinkButton>
+          )}
           <Button size="sm" onClick={show("seat")}>
             {copy.seatMenu.seat}
           </Button>

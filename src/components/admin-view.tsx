@@ -1,12 +1,16 @@
 "use client";
-import { Banner, Meter } from "@cloudflare/kumo";
+import { Banner, Button, Input, Meter } from "@cloudflare/kumo";
 import { WarningIcon } from "@phosphor-icons/react";
 import Link from "next/link";
+import { useState } from "react";
 
+import { ActionDialog, type DialogControl } from "~/components/action-dialog";
 import { Flag, Page, PageHeader, Rows, RowText } from "~/components/page";
+import { useChange } from "~/components/use-change";
 import { copy } from "~/lib/copy";
-import { formatCents } from "~/lib/format";
+import { formatCents, parseDollars } from "~/lib/format";
 import type { AdminData } from "~/server/views/pages";
+import { api } from "~/trpc/react";
 
 const text = copy.adminPage;
 const FEW_SEATS = 10;
@@ -100,11 +104,56 @@ export function AdminView({ data }: { data: AdminData }) {
                 <Amount name={text.gap}>{formatCents(money.collected - money.invoice)}</Amount>
               )}
             </dl>
+            <EnterInvoice cents={money.invoice} />
           </section>
           <p className="text-kumo-subtle">{text.later}</p>
         </aside>
       </div>
     </Page>
+  );
+}
+
+function EnterInvoice({ cents }: { cents: number | null }) {
+  const [state, setState] = useState({ open: false, count: 0 });
+  return (
+    <div>
+      <Button size="sm" onClick={() => setState(({ count }) => ({ open: true, count: count + 1 }))}>
+        {text.enterInvoice.button}
+      </Button>
+      <InvoiceDialog
+        key={state.count}
+        open={state.open}
+        onClose={() => setState((old) => ({ ...old, open: false }))}
+        cents={cents}
+      />
+    </div>
+  );
+}
+
+function InvoiceDialog({ cents, ...control }: DialogControl & { cents: number | null }) {
+  const [amount, setAmount] = useState(cents === null ? "" : String(cents / 100));
+  const typed = amount.trim() !== "";
+  const parsed = parseDollars(amount);
+  const change = useChange();
+  const save = api.admin.setInvoice.useMutation(change(text.enterInvoice.done, control.onClose));
+  return (
+    <ActionDialog
+      {...control}
+      title={text.enterInvoice.title}
+      description={text.enterInvoice.description}
+      submit={text.enterInvoice.submit}
+      pending={save.isPending}
+      disabled={!typed || parsed === undefined}
+      onSubmit={() => parsed !== undefined && save.mutate({ cents: parsed })}
+    >
+      <Input
+        label={text.enterInvoice.amount}
+        error={typed && parsed === undefined ? copy.billingPage.capBad : undefined}
+        inputMode="decimal"
+        value={amount}
+        onChange={(e) => setAmount(e.target.value)}
+      />
+    </ActionDialog>
   );
 }
 

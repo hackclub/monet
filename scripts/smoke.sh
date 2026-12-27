@@ -60,7 +60,8 @@ done
 if docker exec "$id-app" bun run billing:daily --date 2027-01-12 >/dev/null 2>&1; then
   fail "the daily billing took a made-up date outside development"
 fi
-echo "ok: the daily billing runs, and only on the real date"
+docker exec "$id-app" bun run hcb:sync | grep -q '"job":"hcb:sync"' || fail "the hourly sync did not run"
+echo "ok: the daily billing and hourly sync run, and only on the real date"
 
 if docker run --rm --network "$id" "${settings[@]}" -e LIVE_HCB=true "$image" >/dev/null 2>&1; then
   fail "started with a live flag on"

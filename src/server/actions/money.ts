@@ -1,17 +1,39 @@
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 
 import type { Prices } from "~/lib/billing/prices";
 import { authorize } from "~/server/api/trpc";
-import { bills, fundingSources, refunds, settings } from "~/server/db/schema";
+import type { Db } from "~/server/db";
+import {
+  bills,
+  cycles,
+  fundingSources,
+  hcbConnections,
+  paymentBatchBills,
+  paymentBatches,
+  refunds,
+  settings,
+} from "~/server/db/schema";
 import {
   audit,
+  currentCycle,
   enqueue,
   inTransaction,
   PRICES,
   readPrices,
   refuse,
   type ActionContext,
+  type Tx,
 } from "./core";
+
+/** Whether a transfer paid this bill. Otherwise it was a card donation, which HCB refunds by hand. */
+export const paidByTransfer = async (tx: Tx | Db, billId: string) =>
+  (
+    await tx
+      .select({ id: paymentBatches.id })
+      .from(paymentBatchBills)
+      .innerJoin(paymentBatches, eq(paymentBatches.id, paymentBatchBills.batchId))
+      .where(and(eq(paymentBatchBills.billId, billId), eq(paymentBatches.status, "completed")))
+  ).length > 0;
 
 export function approveRefund(ctx: ActionContext, input: { refundId: string }) {
   return inTransaction(ctx, async (scope) => {
@@ -27,22 +49,52 @@ export function approveRefund(ctx: ActionContext, input: { refundId: string }) {
     const [bill] = await tx.select().from(bills).where(eq(bills.id, refund.billId));
     // Nobody approves money coming back to themselves.
     if (bill!.payerId === viewer.personId) refuse("ownRefund");
+    const byTransfer = await paidByTransfer(tx, bill!.id);
+    // The refund is sent with their own HCB login, so it has to be able to.
+    const canSend = await tx.$count(
+      hcbConnections,
+      and(
+        eq(hcbConnections.personId, viewer.personId),
+        eq(hcbConnections.onClearinghouse, true),
+        isNull(hcbConnections.brokenAt),
+      ),
+    );
+    if (byTransfer && canSend === 0) refuse("cannotSendRefund");
+    const status = byTransfer ? "sending" : "sent";
     await tx
       .update(refunds)
-      .set({ status: "sending", approvedById: viewer.personId })
+      .set({ status, approvedById: viewer.personId })
       .where(eq(refunds.id, refund.id));
-    await enqueue(tx, {
-      channel: "hcb",
-      key: `refund:${refund.id}`,
-      payload: { refundId: refund.id, code: bill!.code, cents: refund.amountCents },
-    });
+    if (byTransfer)
+      await enqueue(tx, {
+        channel: "hcb",
+        // Approving again after HCB turned it down is a new transfer.
+        key: `refund:${refund.id}:${Date.now()}`,
+        payload: { refundId: refund.id, code: bill!.code, cents: refund.amountCents },
+      });
     await audit(scope, {
       action: "refund.approve",
       target: refund.id,
       before: { status: "waiting" },
-      after: { status: "sending", code: bill!.code, cents: refund.amountCents },
+      after: { status, code: bill!.code, cents: refund.amountCents },
     });
-    return { code: bill!.code, cents: refund.amountCents };
+    return { code: bill!.code, cents: refund.amountCents, status } as const;
+  });
+}
+
+/** What Claude really charged for this renewal, typed in from its invoice. */
+export function setInvoice(ctx: ActionContext, { cents }: { cents: number }) {
+  return inTransaction(ctx, async (scope) => {
+    authorize(ctx.viewer, "workQueue");
+    const cycle = await currentCycle(scope.tx, scope.today);
+    await scope.tx.update(cycles).set({ invoiceCents: cents }).where(eq(cycles.id, cycle.id));
+    await audit(scope, {
+      action: "invoice.set",
+      target: cycle.id,
+      before: { cents: cycle.invoiceCents },
+      after: { cents },
+    });
+    return { cents };
   });
 }
 

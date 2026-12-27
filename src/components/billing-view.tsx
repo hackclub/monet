@@ -1,8 +1,9 @@
 "use client";
-import { Button, Input, Select, Switch } from "@cloudflare/kumo";
+import { Button, Input, LinkButton, Select, Switch } from "@cloudflare/kumo";
 import { useState } from "react";
 
 import { ActionDialog, type DialogControl } from "~/components/action-dialog";
+import { HcbActions, HcbNotice } from "~/components/hcb-connection";
 import { BillRow } from "~/components/overview/parts";
 import { Flag, Page, PageHeader, PageTabs, Rows, RowText } from "~/components/page";
 import { useChange } from "~/components/use-change";
@@ -16,19 +17,31 @@ const text = copy.billingPage;
 const rankName = (rank: Source["rank"]) =>
   rank === 1 ? text.rank.first : rank === 2 ? text.rank.backup : text.rank.none;
 
-export function BillingView({ data }: { data: BillingData }) {
+/** `result` is how connecting HCB went, when someone has just come back from it. */
+export function BillingView({ data, result }: { data: BillingData; result: string | null }) {
   const [state, setState] = useState<{ id: string | null; count: number }>({ id: null, count: 0 });
   return (
     <Page>
-      <PageHeader title={copy.pages.billing.title} />
+      <PageHeader title={copy.pages.billing.title} action={<HcbActions hcb={data.hcb} />} />
+      <HcbNotice hcb={data.hcb} result={result} />
       <PageTabs
+        start={result ? "sources" : "bills"}
         tabs={[
           {
             value: "bills",
             label: text.tabs.bills,
             content: (
               <Rows items={data.bills} itemKey={(bill) => bill.id} empty={text.noBills}>
-                {(bill) => <BillRow bill={bill} />}
+                {(bill) => (
+                  <>
+                    <BillRow bill={bill} />
+                    {bill.payLink && (
+                      <LinkButton size="sm" href={bill.payLink} external>
+                        {text.payByCard}
+                      </LinkButton>
+                    )}
+                  </>
+                )}
               </Rows>
             ),
           },
@@ -36,7 +49,7 @@ export function BillingView({ data }: { data: BillingData }) {
             value: "sources",
             label: text.tabs.sources,
             content: (
-              <Rows items={data.sources} itemKey={(s) => s.id} empty={text.noSources}>
+              <Rows items={data.sources} itemKey={(s) => s.id} empty={text.noSources[data.hcb]}>
                 {(source) => (
                   <>
                     <RowText title={source.label}>

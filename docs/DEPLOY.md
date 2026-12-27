@@ -45,9 +45,16 @@ Then add `https://<domain>/api/auth/callback/hackclub` as the redirect URI of th
 - Signing in lands on the overview, with the "Dry run" badge at the top.
 - The log has no line starting with "Monet refused to start" or "Monet could not update its database".
 
-### 6. Add the daily job
+### 6. Add the scheduled jobs
 
-Add a scheduled job that runs `bun run billing:daily` in the app's image at 15:00 UTC, with the same variables as the app and overlapping runs forbidden. It prints one line with what it did. Running it again on the same day changes nothing, so it is safe to retry.
+Both run in the app's image, with the same variables as the app and overlapping runs forbidden. Each prints one line with what it did, and both are safe to run again.
+
+| Command                 | When                   | What it does                                                            |
+| ----------------------- | ---------------------- | ----------------------------------------------------------------------- |
+| `bun run billing:daily` | Every day at 15:00 UTC | Sends bills, charges, warns and suspends, after counting new donations  |
+| `bun run hcb:sync`      | Every hour at :30      | Asks HCB how transfers are going, counts donations, hands over messages |
+
+If `billing:daily` fails with `DonationsUnreadError`, an admin on the clearinghouse's team has to connect HCB on the Billing page. Then run it again.
 
 ## Everyday
 

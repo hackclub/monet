@@ -18,7 +18,10 @@ export function QueueView({ data }: { data: QueueData }) {
   const change = useChange();
   const early = api.admin.openTaskEarly.useMutation(change(text.startedEarly));
   const done = api.admin.completeTask.useMutation(change(text.marked));
-  const approve = api.admin.approveRefund.useMutation(change(text.approved));
+  const approve = api.admin.approveRefund.useMutation(
+    change(({ status }) => (status === "sent" ? text.refundedByHand : text.approved)),
+  );
+  const closeDonation = api.admin.closeDonation.useMutation(change(text.donations.closed));
   return (
     <Page>
       <PageHeader
@@ -99,32 +102,58 @@ export function QueueView({ data }: { data: QueueData }) {
           {
             value: "refunds",
             label: text.tabs.refunds,
-            count: data.refunds.length,
+            count: data.refunds.length + data.donations.length,
             content: (
-              <Rows items={data.refunds} itemKey={(r) => r.id} empty={text.noRefunds}>
-                {(refund) => (
-                  <>
-                    <RowText title={text.refund(refund.to, refund.code)}>
-                      {text.reasons[refund.reason]}
-                    </RowText>
-                    <span className="text-kumo-subtle tabular-nums">
-                      {formatCents(refund.cents)}
-                    </span>
-                    {refund.mine ? (
-                      <span className="text-kumo-subtle">{text.yours}</span>
-                    ) : (
+              <div className="grid gap-10">
+                <Rows
+                  items={data.refunds}
+                  itemKey={(r) => r.id}
+                  empty={data.donations.length > 0 ? undefined : text.noRefunds}
+                >
+                  {(refund) => (
+                    <>
+                      <RowText title={text.refund(refund.to, refund.code)}>
+                        <span>{text.reasons[refund.reason]}</span>
+                        {refund.byHand && <span>{text.byHand}</span>}
+                        {refund.refused && <Flag tone="danger">{text.refused}</Flag>}
+                      </RowText>
+                      <span className="text-kumo-subtle tabular-nums">
+                        {formatCents(refund.cents)}
+                      </span>
+                      {refund.mine ? (
+                        <span className="text-kumo-subtle">{text.yours}</span>
+                      ) : (
+                        <Button
+                          size="sm"
+                          disabled={approve.isPending}
+                          aria-label={`${refund.byHand ? text.markRefunded : text.approve}: ${refund.code}`}
+                          onClick={() => approve.mutate({ refundId: refund.id })}
+                        >
+                          {refund.byHand ? text.markRefunded : text.approve}
+                        </Button>
+                      )}
+                    </>
+                  )}
+                </Rows>
+                <Rows title={text.donations.title} items={data.donations} itemKey={(d) => d.id}>
+                  {(donation) => (
+                    <>
+                      <RowText title={donation.code}>{text.donations.detail(donation.on)}</RowText>
+                      <span className="text-kumo-subtle tabular-nums">
+                        {formatCents(donation.cents)}
+                      </span>
                       <Button
                         size="sm"
-                        disabled={approve.isPending}
-                        aria-label={`${text.approve}: ${refund.code}`}
-                        onClick={() => approve.mutate({ refundId: refund.id })}
+                        disabled={closeDonation.isPending}
+                        aria-label={`${text.donations.close}: ${donation.code}`}
+                        onClick={() => closeDonation.mutate({ hcbDonationId: donation.id })}
                       >
-                        {text.approve}
+                        {text.donations.close}
                       </Button>
-                    )}
-                  </>
-                )}
-              </Rows>
+                    </>
+                  )}
+                </Rows>
+              </div>
             ),
           },
         ]}

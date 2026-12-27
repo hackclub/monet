@@ -27,7 +27,7 @@ export function buildStatement(data: Pick<OverviewData, "seats" | "today" | "cyc
     selfPaying: collecting ? others.filter((seat) => seat.owedCents === 0) : others,
     collecting,
     seats: unpaid.length,
-    sources: new Set(unpaid.map((seat) => (seat.source ? seat.source.id : ""))).size,
+    sources: new Set(unpaid.flatMap((seat) => (seat.source ? [seat.source.id] : []))).size,
     cents: owed(mine),
     chargesOn: unpaid.map((seat) => seat.chargesOn).toSorted()[0] ?? data.cycle.chargesOn,
     suspendedOn: unpaid.map((seat) => seat.suspendedOn).toSorted()[0] ?? data.cycle.renewsOn,
