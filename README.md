@@ -21,6 +21,12 @@ Open http://localhost:3000. To fill an empty local database with invented teams,
 
 `bun run hcb:sync` asks HCB how transfers are going, counts donations and hands messages to Slack. HCB and Slack are stand-ins that live in the local database: connecting HCB on the Billing page opens a page that says it is pretend, and no money moves.
 
+## MCP server
+
+Claude and other apps can connect at `/api/mcp`. The address and connected apps are on the MCP servers page, under "Connect this app". To try it locally: `claude mcp add --transport http monet http://localhost:3000/api/mcp`.
+
+Tools that change something only prepare it. Anything about money, seats or teams has to be confirmed on the website.
+
 ## Sign-in
 
 Monet only signs people in with Hack Club Auth. Create an app at https://auth.hackclub.com with:

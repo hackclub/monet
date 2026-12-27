@@ -37,7 +37,9 @@ export function getAuth(): Auth {
 
 /** Who is signed in, or null. Read once per request. */
 export const getViewer = cache(async (): Promise<Viewer | null> => {
-  const session = await getAuth().api.getSession({ headers: await headers() });
+  // First, so that building the app stops here instead of asking for settings it does not have.
+  const sent = await headers();
+  const session = await getAuth().api.getSession({ headers: sent });
   if (!session) return null;
   const { id, name, role, personId } = session.user;
   // Only a session from before people had their own table lacks this. Signing in again fixes it.

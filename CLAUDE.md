@@ -13,7 +13,7 @@ The current Slack bot keeps handling payments. This project must not read from, 
 - HCB and Slack are local fakes until cutover is approved.
 - Bill codes start with `CM-`, never `PAY-` or `REC-`.
 - Never commit a real member list, CSV or ledger. All sample people are invented.
-- Never automate claude.ai, and never sign in to Orchard, HCB or Slack for this project.
+- Never automate claude.ai, and never sign in to HCB or Slack for this project. Orchard is only for deploying Monet, when Barnav asks for it. Never touch another project there.
 
 ## Working here
 

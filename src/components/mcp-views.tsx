@@ -6,13 +6,14 @@ import { useState } from "react";
 import { ActionDialog, type DialogControl } from "~/components/action-dialog";
 import { Flag, Page, PageHeader, PageTabs, Rows, RowText } from "~/components/page";
 import { useChange } from "~/components/use-change";
+import { ConnectApp } from "~/components/connect-app";
 import { copy } from "~/lib/copy";
 import type { McpRequestsData, McpServersData } from "~/server/views/pages";
 import { api } from "~/trpc/react";
 
 const text = copy.mcpPage;
 
-export function McpServersView({ data }: { data: McpServersData }) {
+export function McpServersView({ data, address }: { data: McpServersData; address: string }) {
   const [state, setState] = useState({ open: false, count: 0 });
   return (
     <Page>
@@ -64,7 +65,7 @@ export function McpServersView({ data }: { data: McpServersData }) {
           {
             value: "connect",
             label: text.tabs.connect,
-            content: <Empty {...text.connect} />,
+            content: <ConnectApp address={address} apps={data.apps} />,
           },
         ]}
       />

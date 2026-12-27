@@ -50,6 +50,10 @@ export const copy = {
     alreadyMoved: "They have moved to another team since this was asked.",
     upgradeBeingPaid: "An upgrade is being paid for right now. Try again once it finishes.",
     otherSponsorMustAccept: "The other sponsor has to accept this.",
+    noOwnSeat: "You do not have a seat yet.",
+    changeGone: "This change was already answered, or is more than an hour old. Ask for it again.",
+    changeDifferent:
+      "Something changed since this was asked, so it was not done. Ask for it again.",
     notTheirSource: "That HCB organization belongs to someone else.",
     nothingToPay: "This person has no unpaid bill.",
     remindedToday: "They already got a reminder today.",
@@ -393,8 +397,17 @@ export const copy = {
     asked: (day: string) => `Asked ${formatDay(day)}`,
     status: { waiting: "Waiting for an owner", declined: "Declined", approved: "Approved" },
     connect: {
-      title: "Not ready yet",
-      description: "Soon you can ask Claude about your seat and bills. The address will be here.",
+      title: "Ask Claude about your seat",
+      description:
+        "Claude can look up your seat and bills, and get changes ready for you to confirm here.",
+      address: "Server address",
+      where: "In Claude, open Settings, then Connectors, and add a custom connector.",
+      command: "Claude Code",
+      apps: "Connected apps",
+      canWrite: "Can ask for changes",
+      readOnly: "Can only look",
+      disconnect: "Disconnect",
+      disconnected: "Disconnected. It can no longer use Monet",
     },
     form: {
       title: "Request a server for everyone",
@@ -418,6 +431,97 @@ export const copy = {
     approved: "Approved. Now add it in Claude, under Organization settings, Connectors",
     ownersOnly: "Only an owner can approve.",
     noRequests: { title: "No requests", description: "Servers people ask for wait here." },
+  },
+  apps: {
+    unnamed: "An app without a name",
+    signIn: {
+      title: "Sign in to connect an app",
+      description: "An app wants to use Monet as you. Sign in to see what it asks for.",
+    },
+    consent: {
+      title: (app: string) => `Let ${app} use Monet?`,
+      description: (viewer: string) => `It will act as you, ${viewer}, and can never do more.`,
+      unverified: (host: string) =>
+        `The app chose its own name. You will go back to ${host}. Only continue if you started this.`,
+      allow: "Allow",
+      deny: "Cancel",
+      failed: "This took too long. Start again from the app.",
+      scopes: {
+        openid: { title: "Know who you are", detail: "Your Monet account." },
+        "monet:read": {
+          title: "See what you can see",
+          detail: "Seats, bills, teams and requests.",
+        },
+        "monet:write": {
+          title: "Ask for changes",
+          detail: "Anything about money, seats or teams still waits for you to confirm it here.",
+        },
+        offline_access: { title: "Stay connected", detail: "Until you do not use it for 30 days." },
+      },
+    },
+    bad: {
+      title: "This app could not be found",
+      description: "The link is not complete, or the app is gone. Start again from the app.",
+    },
+    confirm: {
+      title: "Confirm this change",
+      description: (app: string) => `${app} asked for this as you. Nothing has happened yet.`,
+      submit: "Confirm",
+      decline: "Do not do this",
+      done: "Done",
+      declined: "Nothing was changed",
+      gone: {
+        title: "Nothing to confirm",
+        description: "This was already answered, is too old, or is not yours.",
+      },
+    },
+    tools: {
+      signInAgain: (url: string) =>
+        `Monet has to check who this is again. Ask the person to sign in at ${url}, then try again.`,
+      onWebsite: (url: string) =>
+        `Nothing has happened yet. Only the person can confirm this, by opening ${url} within an hour. Show them the summary and the link.`,
+      inChat: (id: string) =>
+        `Nothing has happened yet. Show the person the summary. Only if they agree, call confirm_change with changeId ${id}.`,
+      notInChat: (url: string) => `This can only be confirmed by the person, at ${url}`,
+    },
+    /** What a change will do, one line each. People confirm exactly these words. */
+    changes: {
+      askSeat: (who: string, seat: string, sponsor: string) => [
+        `Ask ${sponsor} for a ${seat} seat for ${who}`,
+        "Nothing is billed unless they accept.",
+      ],
+      upgrade: (who: string, seat: string) => `Move ${who} to a ${seat} seat`,
+      pays: (payer: string, now: string, monthly: string) =>
+        `${payer} is billed ${now} now, then ${monthly} each month`,
+      downgrade: (who: string, seat: string, day: string) =>
+        `Move ${who} to a ${seat} seat at the renewal on ${formatDay(day)}`,
+      keep: (who: string, seat: string) => `Drop the waiting change and keep ${who} on ${seat}`,
+      add: (who: string, email: string, team: string, seat: string) =>
+        `Add ${who} (${email}) to ${team} with a ${seat} seat`,
+      purpose: (purpose: string) => `They will use Claude for: ${purpose}`,
+      alreadyIn: (seat: string) => `They already have a ${seat} seat in Claude`,
+      paysLater: (payer: string, monthly: string) =>
+        `${payer} pays ${monthly} each month, from the next renewal`,
+      move: (who: string, from: string, to: string) => `Move ${who} from ${from} to ${to}`,
+      askMove: (who: string, from: string, to: string) =>
+        `Ask to move ${who} from ${from} to ${to}. The other sponsor has to accept`,
+      payer: (payer: string, who: string) => `${payer} pays for ${who} from now on`,
+      source: (label: string) => `Charged to ${label} in HCB`,
+      server: (name: string, url: string) => [
+        `Ask for ${name} (${url}) to be added for everyone`,
+        "An owner reviews it first.",
+      ],
+      task: (who: string, email: string, change: string) => [
+        `Mark as done in Claude: ${who} (${email}), ${change}`,
+        "The next member list checks it.",
+      ],
+      taskKinds: {
+        invite: (seat: string) => `invited with a ${seat} seat`,
+        change_seat: (seat: string) => `moved to a ${seat} seat`,
+        suspend: () => "seat taken away",
+        remove: () => "removed",
+      },
+    },
   },
   activityPage: {
     empty: { title: "Nothing has happened yet", description: "Changes and messages show here." },

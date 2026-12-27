@@ -1,11 +1,14 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { genericOAuth } from "better-auth/plugins";
+import { mcp } from "@better-auth/mcp";
+import { genericOAuth, jwt } from "better-auth/plugins";
 import { decodeJwt } from "jose";
 
+import { APP_SCOPES } from "~/lib/app-scopes";
 import { resolveRole, type Role } from "~/lib/roles";
 import type { db as Database } from "~/server/db";
 import * as schema from "~/server/db/schema";
+import { grantClaim, mcpAddress } from "~/server/mcp/grants";
 
 export const HACKCLUB = "hackclub";
 export const HACKCLUB_ISSUER = "https://auth.hackclub.com";
@@ -37,6 +40,7 @@ export function createAuth(options: Options) {
       additionalFields: {
         slackId: { type: "string", required: false, input: false },
         personId: { type: "string", required: false, input: false },
+        signedInAt: { type: "date", required: false, input: false },
         role: { type: "string", required: true, defaultValue: "member", input: false },
       },
     },
@@ -73,6 +77,7 @@ export function createAuth(options: Options) {
               slackId,
               role,
               personId: saved!.id,
+              signedInAt: new Date(),
             });
             // Monet never calls Hack Club Auth again, so it keeps none of the tokens.
             await internalAdapter.updateAccount(account.id, {
@@ -84,8 +89,27 @@ export function createAuth(options: Options) {
         },
       },
     },
-    plugins:
-      clientId && clientSecret
+    // Access tokens for the MCP server come only from the OAuth flow, never from a session.
+    disabledPaths: ["/token"],
+    plugins: [
+      jwt({ disableSettingJwtHeader: true }),
+      mcp({
+        resource: mcpAddress(baseURL),
+        loginPage: "/oauth/sign-in",
+        consentPage: "/oauth/consent",
+        scopes: [...APP_SCOPES],
+        clientRegistrationDefaultScopes: [...APP_SCOPES],
+        grantTypes: ["authorization_code", "refresh_token"],
+        // Apps register themselves. Reading a registration from the app's own website would need
+        // requests to anywhere, which the outbound guard refuses.
+        allowDynamicClientRegistration: true,
+        allowUnauthenticatedClientRegistration: true,
+        clientRegistrationDefaultApplicationType: "infer",
+        accessTokenExpiresIn: 15 * 60,
+        refreshTokenExpiresIn: 30 * DAY,
+        extensions: [grantClaim(db)],
+      }),
+      ...(clientId && clientSecret
         ? [
             genericOAuth({
               config: [
@@ -104,6 +128,7 @@ export function createAuth(options: Options) {
               ],
             }),
           ]
-        : [],
+        : []),
+    ],
   });
 }

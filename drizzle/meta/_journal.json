@@ -57,6 +57,13 @@
       "when": 1798328995698,
       "tag": "0007_hcb_and_slack",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798343907560,
+      "tag": "0008_mcp_server",
+      "breakpoints": true
     }
   ]
 }

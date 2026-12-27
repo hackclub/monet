@@ -1,4 +1,5 @@
 import { adminRouter } from "~/server/api/routers/admin";
+import { appsRouter } from "~/server/api/routers/apps";
 import { hcbRouter, pretendRouter, setupRouter } from "~/server/api/routers/hcb";
 import { membersRouter } from "~/server/api/routers/members";
 import { pagesRouter } from "~/server/api/routers/pages";
@@ -7,6 +8,7 @@ import { createCallerFactory, createTRPCRouter } from "~/server/api/trpc";
 
 export const appRouter = createTRPCRouter({
   admin: adminRouter,
+  apps: appsRouter,
   hcb: hcbRouter,
   mcp: mcpRouter,
   members: membersRouter,
