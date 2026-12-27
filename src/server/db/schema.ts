@@ -4,6 +4,7 @@ import { boolean, index, pgTable, text, timestamp, uniqueIndex } from "drizzle-o
 import { people } from "./monet";
 
 export * from "./monet";
+export * from "./oauth";
 export * from "../hcb/pretend-tables";
 
 const day = (name: string) => timestamp(name, { withTimezone: true });
@@ -21,6 +22,8 @@ export const user = pgTable("user", {
     .notNull()
     .default("member"),
   personId: text("person_id").references(() => people.id),
+  /** When Hack Club Auth last told Monet who this is and what role they have. */
+  signedInAt: day("signed_in_at"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });

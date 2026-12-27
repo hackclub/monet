@@ -1,12 +1,12 @@
 # Deploying Monet
 
-Orchard builds `main` with the `Dockerfile` and runs it. Barnav does every step on this page. Agents never sign in to Orchard.
+Orchard builds `main` with the `Dockerfile` and runs it at https://claude.hackclub.com. Agents may do the Orchard steps when Barnav asks, and only in the `monet` project.
 
 ## First deploy
 
 ### 1. Make a production app in Hack Club Auth
 
-Keep it separate from the development app. Give it the scopes `openid`, `profile`, `email`, `slack_id` and `groups`. The `groups` scope needs the app marked HQ official. Add the redirect URI in step 4, once the address is known.
+Keep it separate from the development app. Give it the scopes `openid`, `profile`, `email`, `slack_id` and `groups`. The `groups` scope needs the app marked HQ official. Its redirect URI is `https://claude.hackclub.com/api/auth/callback/hackclub`.
 
 ### 2. Make the project and database
 
@@ -17,7 +17,7 @@ Keep it separate from the development app. Give it the scopes `openid`, `profile
 
 1. Deploy `hackclub/monet` from GitHub: branch `main`, using the `Dockerfile`.
 2. Set port 3000, one replica, 250m CPU and 512 MiB memory. Raise the memory if it restarts.
-3. Generate a domain with SSL. Leave Orchard's own login page off, because it would block Monet's MCP server later.
+3. Add the domain `claude.hackclub.com` with SSL, and point it at Orchard with a CNAME to `a.ingress.tier2.infra.hackclub.com` in the `hackclub/dns` repo. Leave Orchard's own login page off, because it would block Monet's MCP server.
 4. Turn on the health check with the path `/api/health`, and turn on auto-deploy. Both are off by default.
 
 ### 4. Set the variables
@@ -25,7 +25,7 @@ Keep it separate from the development app. Give it the scopes `openid`, `profile
 | Name                     | Value                                                                              | Secret |
 | ------------------------ | ---------------------------------------------------------------------------------- | ------ |
 | `DATABASE_URL`           | The private connection address of `monet-db`                                       | Yes    |
-| `BETTER_AUTH_URL`        | `https://` and the generated domain, with no slash at the end                      | No     |
+| `BETTER_AUTH_URL`        | `https://claude.hackclub.com`, with no slash at the end                            | No     |
 | `BETTER_AUTH_SECRET`     | From `~/Keys/monet/production.env` on Lioness. Never reuse the one in `.env.local` | Yes    |
 | `HACKCLUB_CLIENT_ID`     | From the production app                                                            | No     |
 | `HACKCLUB_CLIENT_SECRET` | From the production app                                                            | Yes    |
@@ -37,12 +37,11 @@ Keep it separate from the development app. Give it the scopes `openid`, `profile
 
 Monet refuses to start if any other `LIVE_` variable is set, or if it finds an HCB, Slack or Anthropic credential.
 
-Then add `https://<domain>/api/auth/callback/hackclub` as the redirect URI of the production app.
-
 ### 5. Check it
 
-- `https://<domain>/api/health` says `ok`.
+- `https://claude.hackclub.com/api/health` says `ok`.
 - Signing in lands on the overview, with the "Dry run" badge at the top.
+- `https://claude.hackclub.com/api/mcp` answers 401 without a token.
 - The log has no line starting with "Monet refused to start" or "Monet could not update its database".
 
 ### 6. Add the scheduled jobs
@@ -68,4 +67,3 @@ If `billing:daily` fails with `DonationsUnreadError`, an admin on the clearingho
 - [ ] Schedule daily database backups, and restore one to check it works
 - [ ] Set up the session revoker webhook in Hack Club Auth
 - [ ] Get the entitlements exposed to the production app, then remove `TEMPORARY_ROLES`
-- [ ] Move to the final domain. Change `BETTER_AUTH_URL` and the redirect URI together

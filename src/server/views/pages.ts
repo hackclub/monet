@@ -34,6 +34,7 @@ import {
   teams,
 } from "~/server/db/schema";
 import { getHcb } from "~/server/hcb";
+import { readConnections } from "~/server/mcp/grants";
 import type { Notice } from "~/server/slack";
 import { billViews, cycleView, priceView, seatViews, type ViewContext } from "./seats";
 
@@ -231,8 +232,10 @@ async function mcpViews({ db }: ViewContext) {
 export type McpView = Awaited<ReturnType<typeof mcpViews>>[number];
 
 export async function mcpServersPage(ctx: ViewContext) {
-  const all = await mcpViews(ctx);
+  const [all, apps] = await Promise.all([mcpViews(ctx), readConnections(ctx.db, ctx.viewer.id)]);
   return {
+    /** What this person connected to Monet itself. */
+    apps,
     servers: all
       .filter((r) => r.status === "approved")
       .map(({ id, name, url, owner, dataAccess }) => ({ id, name, url, owner, dataAccess })),

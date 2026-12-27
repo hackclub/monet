@@ -84,7 +84,12 @@ const cookiesOf = (response: Response) =>
     .map((c) => c.split(";")[0])
     .join("; ");
 
-async function signIn(profile: Record<string, unknown>, result = "code=abc") {
+async function signIn(
+  profile: Record<string, unknown>,
+  result = "code=abc",
+  /** What the page adds when an app sent the person there. */
+  oauthQuery?: string,
+) {
   claims = { email_verified: true, ...profile };
   const start = await auth.handler(
     new Request(`${BASE}/api/auth/sign-in/social`, {
@@ -94,6 +99,7 @@ async function signIn(profile: Record<string, unknown>, result = "code=abc") {
         provider: "hackclub",
         callbackURL: "/",
         errorCallbackURL: "/sign-in",
+        ...(oauthQuery && { oauth_query: oauthQuery }),
       }),
     }),
   );
@@ -102,7 +108,7 @@ async function signIn(profile: Record<string, unknown>, result = "code=abc") {
   const callback = await auth.handler(
     new Request(
       `${BASE}/api/auth/callback/hackclub?${result}&state=${authorize.searchParams.get("state")}`,
-      { headers: { cookie: cookiesOf(start) } },
+      { headers: { cookie: cookiesOf(start), accept: "text/html" } },
     ),
   );
   const session = await auth.api.getSession({
@@ -193,4 +199,34 @@ test("someone Hack Club Auth turns away gets no session and lands on the sign-in
   const { callback, session } = await signIn(robin, "error=access_denied");
   expect(callback.headers.get("location")).toMatch(/\/sign-in\?error=access_denied/);
   expect(session).toBeNull();
+});
+
+test("signing in for an app goes on to the page that asks about it", async () => {
+  const registered = await auth.handler(
+    new Request(`${BASE}/api/auth/oauth2/register`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        client_name: "Test app",
+        redirect_uris: ["https://claude.example.org/callback"],
+        token_endpoint_auth_method: "none",
+      }),
+    }),
+  );
+  const { client_id } = (await registered.json()) as { client_id: string };
+  const query = new URLSearchParams({
+    client_id,
+    redirect_uri: "https://claude.example.org/callback",
+    response_type: "code",
+    scope: "openid monet:read",
+    code_challenge: "x".repeat(43),
+    code_challenge_method: "S256",
+  });
+  const asked = await auth.handler(new Request(`${BASE}/api/auth/oauth2/authorize?${query}`));
+  const page = new URL(asked.headers.get("location")!, BASE);
+  expect(page.pathname).toBe("/oauth/sign-in");
+  const { callback } = await signIn(robin, "code=abc", page.search.slice(1));
+  const next = new URL(callback.headers.get("location")!, BASE);
+  expect(next.pathname).toBe("/oauth/consent");
+  expect(next.searchParams.get("client_id")).toBe(client_id);
 });

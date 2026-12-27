@@ -46,7 +46,12 @@ type Move = {
   sentAt: Date | null;
   transactionId: string | null;
 };
-type Result = { status: TransferStatus; transfer?: Transfer };
+type Result = {
+  status: TransferStatus;
+  transfer?: Transfer;
+  /** HCB was asked to send it just now, whatever came of that. */
+  asked?: true;
+};
 
 /** Safe to run as often as wanted, and at the same time as anything else. */
 export function syncHcb({
@@ -74,7 +79,7 @@ export function syncHcb({
       try {
         const result = await advance(db, hcb, move, today);
         if (!result) continue;
-        if (!move.sentAt) done.sent++;
+        if (!move.sentAt && result.asked) done.sent++;
         await finish(db, move, result, today);
         if (result.status === "completed" || result.status === "failed") done.settled++;
       } catch (error) {
@@ -113,12 +118,12 @@ async function advance(db: Db, hcb: Hcb, move: Move, today: string): Promise<Res
   try {
     const { fromId, toId, cents, name } = move;
     const transfer = await hcb.createTransfer(token, { fromId, toId, cents, name });
-    return { status: transfer.status, transfer };
+    return { status: transfer.status, transfer, asked: true };
   } catch (error) {
     if (error instanceof HcbSignedOutError) await markSignedOut(db, move.personId, today);
-    if (error instanceof HcbRefusedError) return { status: "failed" };
+    if (error instanceof HcbRefusedError) return { status: "failed", asked: true };
     logFailure(`${move.kind} ${move.id}`, error);
-    return { status: "unknown" };
+    return { status: "unknown", asked: true };
   }
 }
 

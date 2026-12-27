@@ -51,6 +51,10 @@ css=$(curl -s "$url/sign-in" | grep -oE '/_next/static/[^"]+\.css' | head -1)
 [ "$(status "$css")" = 200 ] || fail "styles are missing from the image"
 echo "ok: pages and styles load, and the overview needs sign-in"
 
+[ "$(curl -s -o /dev/null -X POST -w '%{http_code}' "$url/api/mcp")" = 401 ] || fail "the MCP server answered without a token"
+[ "$(status /.well-known/oauth-protected-resource/api/mcp)" = 200 ] || fail "apps cannot find out how to sign in"
+echo "ok: the MCP server needs a token, and says how to get one"
+
 docker exec "$id-app" bun run db:migrate >/dev/null || fail "the migrate command did not run"
 echo "ok: the migrate command runs twice safely"
 
