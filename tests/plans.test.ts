@@ -101,7 +101,7 @@ const refundRows = () => db.select().from(refunds).orderBy(asc(refunds.createdAt
 const seatOf = async (id: string) =>
   (await db.select().from(claudeAccounts).where(eq(claudeAccounts.id, id)))[0]!;
 const notices = async (notice: string) =>
-  (await db.select().from(outbox)).filter(
+  (await db.select().from(outbox).where(eq(outbox.channel, "slack"))).filter(
     (row) => (row.payload as { notice?: string }).notice === notice,
   );
 const donate = (id: string, on: string, text: string, cents: number, hcbDonorId = "donor") =>

@@ -33,6 +33,7 @@ import { accessToken } from "../src/server/hcb/connections";
 import { finishConnect, startConnect } from "../src/server/hcb/oauth";
 import { PRETEND_CLEARINGHOUSE, pretendCode, PretendHcb } from "../src/server/hcb/pretend";
 import { DonationsUnreadError, runDaily, runSync } from "../src/server/jobs";
+import { PretendTable } from "../src/server/email";
 import { deliverMessages, PretendSlack, type Slack } from "../src/server/slack";
 import { createDatabase } from "./database";
 
@@ -89,6 +90,7 @@ const job = (today = TODAY, slack: Slack = new PretendSlack()) => ({
   db,
   hcb,
   slack,
+  table: new PretendTable(),
   origin: ORIGIN,
   today,
 });

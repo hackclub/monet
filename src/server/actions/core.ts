@@ -18,6 +18,7 @@ import {
   settings,
   teams,
 } from "~/server/db/schema";
+import { isEmailed } from "~/server/email";
 
 export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 export type ActionContext = { db: Db; viewer: Viewer; today: string; via: "web" | "mcp" | "job" };
@@ -46,16 +47,17 @@ export async function audit({ tx, viewer, via }: Scope, change: Change) {
 }
 
 type Message = {
-  channel: "slack" | "hcb" | "claude";
+  channel: "slack" | "email" | "hcb" | "claude";
   key: string;
   payload: Record<string, unknown>;
 };
 /** The only way anything leaves Monet. Every row is a dry run until live sending is approved. */
 export async function enqueue(tx: Tx, { channel, key, payload }: Message) {
-  await tx
-    .insert(outbox)
-    .values({ channel, payload, dedupeKey: key, dryRun: true })
-    .onConflictDoNothing({ target: outbox.dedupeKey });
+  const rows = [{ channel, payload, dedupeKey: key, dryRun: true }];
+  // Messages about money also go out by email.
+  if (channel === "slack" && isEmailed(String(payload.notice)))
+    rows.push({ channel: "email", payload, dedupeKey: `email:${key}`, dryRun: true });
+  await tx.insert(outbox).values(rows).onConflictDoNothing({ target: outbox.dedupeKey });
 }
 
 /** Reads a seat with its team, and locks it so two changes cannot run at the same time. */

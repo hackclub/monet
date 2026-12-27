@@ -33,6 +33,8 @@ Keep it separate from the development app. Give it the scopes `openid`, `profile
 | `LIVE_HCB`               | `false`                                                                            | No     |
 | `LIVE_SLACK`             | `false`                                                                            | No     |
 | `LIVE_SEATS`             | `false`                                                                            | No     |
+| `AIRTABLE_TOKEN`         | From `~/Keys/monet/airtable.env` on Lioness                                        | Yes    |
+| `AIRTABLE_BASE_ID`       | From the same file                                                                 | No     |
 | `TEMPORARY_ROLES`        | Only until the entitlements exist, such as `ident!abc=owner`                       | Yes    |
 
 Monet refuses to start if any other `LIVE_` variable is set, or if it finds an HCB, Slack or Anthropic credential.
@@ -54,6 +56,16 @@ Both run in the app's image, with the same variables as the app and overlapping 
 | `bun run hcb:sync`      | Every hour at :30      | Asks HCB how transfers are going, counts donations, hands over messages |
 
 If `billing:daily` fails with `DonationsUnreadError`, an admin on the clearinghouse's team has to connect HCB on the Billing page. Then run it again.
+
+### 7. Set up email
+
+Hack Club forbids using the Loops API. Monet fills in columns on the `Users` table of its Airtable base, [Email Tools](https://github.com/hackclub/email-tools) copies them to Loops, and Loops workflows send the emails.
+
+1. `bun run airtable:columns` adds the columns. It is safe to run again.
+2. During the dry run the columns start with `Dry run - `, which Email Tools ignores, so nobody gets an email.
+3. At cutover the columns start with `Loops - `. Make one workflow in Loops for each of `monetBillAt`, `monetChargeFailedAt`, `monetFinalNoticeAt` and `monetSuspendedAt`, triggered every time that property changes. Then give Email Tools access to the base.
+
+People who unsubscribed from Hack Club email get none of these, and Monet cannot see that. Slack stays the main way people hear about bills.
 
 ## Everyday
 

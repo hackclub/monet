@@ -508,12 +508,12 @@ export const outbox = pgTable(
   "outbox",
   {
     id: id(),
-    channel: text("channel", { enum: ["slack", "hcb", "claude"] }).notNull(),
+    channel: text("channel", { enum: ["slack", "email", "hcb", "claude"] }).notNull(),
     payload: jsonb("payload").notNull(),
     /** Doing the same thing twice writes one row, so nothing is sent twice. */
     dedupeKey: text("dedupe_key").notNull().unique(),
     dryRun: boolean("dry_run").notNull(),
-    /** Given to Slack, or to its stand-in during the dry run. */
+    /** Given to Slack or Airtable, or to a stand-in during the dry run. */
     handledAt: timestamp("handled_at", { withTimezone: true }),
     sentAt: timestamp("sent_at", { withTimezone: true }),
     error: text("error"),

@@ -6,10 +6,11 @@ import { runDailyBilling } from "./actions/daily";
 import { syncHcb } from "./actions/sync";
 import type { Db } from "./db";
 import { bills, monthlyDonations, people } from "./db/schema";
+import { deliverEmails, type PeopleTable } from "./email";
 import type { Hcb } from "./hcb/client";
 import { deliverMessages, type Slack } from "./slack";
 
-type Job = { db: Db; hcb: Hcb; slack: Slack; origin: string; today: string };
+type Job = { db: Db; hcb: Hcb; slack: Slack; table: PeopleTable; origin: string; today: string };
 
 export class DonationsUnreadError extends Error {
   override name = "DonationsUnreadError";
@@ -18,9 +19,16 @@ export class DonationsUnreadError extends Error {
 }
 
 /** Every hour: see how transfers are going, count new donations, and hand over messages. */
-export async function runSync({ db, hcb, slack, origin, today }: Job) {
+export async function runSync({ db, hcb, slack, table, origin, today }: Job) {
   const synced = await syncHcb({ db, hcb, today });
-  return { ...synced, ...(await deliverMessages(db, slack, origin)) };
+  const messages = await deliverMessages(db, slack, origin);
+  try {
+    return { ...synced, ...messages, ...(await deliverEmails(db, table)) };
+  } catch (error) {
+    // Email only repeats what Slack says, so billing goes on. The next run tries again.
+    console.error("Email: could not write to Airtable:", error instanceof Error ? error.name : "");
+    return { ...synced, ...messages, emails: null };
+  }
 }
 
 /** Every day. Donations are counted first, so nobody who gave one is charged or suspended. */
