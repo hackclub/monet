@@ -3,6 +3,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 
 import * as schema from "../src/server/db/schema";
+import { getPeopleTable } from "../src/server/email/airtable";
 import { getHcb } from "../src/server/hcb";
 import { isolationProblems } from "../src/server/isolation";
 import type { runSync } from "../src/server/jobs";
@@ -31,7 +32,15 @@ export async function runJob(
   const sql = postgres(url, { max: 4, onnotice: () => {} });
   try {
     const db = drizzle(sql, { schema });
-    const done = await work({ db, hcb: getHcb(db), slack: new PretendSlack(), origin, today });
+    const table = getPeopleTable(process.env);
+    const done = await work({
+      db,
+      hcb: getHcb(db),
+      slack: new PretendSlack(),
+      table,
+      origin,
+      today,
+    });
     console.log(JSON.stringify({ job: name, today, dryRun: true, ...done }));
   } catch (error) {
     console.error(`Monet could not finish ${name}. It is safe to run again.`, error);

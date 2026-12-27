@@ -39,6 +39,8 @@ test.each([
   "https://api.anthropic.com/v1/organizations/me",
   "https://claude.ai/",
   "https://example.com/",
+  "https://app.loops.so/api/v1/transactional",
+  "https://airtable.com/",
   "https://auth.hackclub.com.example.com/",
   "https://auth.hackclub.com@example.com/",
   "http://auth.hackclub.com/",
@@ -52,11 +54,16 @@ test.each([
   expect(real).not.toHaveBeenCalled();
 });
 
-test("localhost and Hack Club Auth are allowed, and redirects are not followed", async () => {
+test("localhost, Hack Club Auth and Airtable are allowed, and redirects are not followed", async () => {
   const { real, guarded } = setup();
-  for (const url of ["http://localhost:3000/", "http://127.0.0.1/", "https://auth.hackclub.com/x"])
+  for (const url of [
+    "http://localhost:3000/",
+    "http://127.0.0.1/",
+    "https://auth.hackclub.com/x",
+    "https://api.airtable.com/v0/x",
+  ])
     await guarded(url);
-  expect(real).toHaveBeenCalledTimes(3);
+  expect(real).toHaveBeenCalledTimes(4);
   for (const call of real.mock.calls as unknown as [string, RequestInit][])
     expect(call[1].redirect).toBe("error");
 });

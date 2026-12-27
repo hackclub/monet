@@ -2,11 +2,13 @@
 // fetch, so libraries such as better-auth are covered too. The database connection is separate.
 
 const LOCAL = new Set(["localhost", "127.0.0.1", "[::1]"]);
-const REMOTE = new Set(["auth.hackclub.com"]);
+const REMOTE = new Set(["auth.hackclub.com", "api.airtable.com"]);
 
 export class BlockedRequestError extends Error {
   constructor(host: string) {
-    super(`Blocked a request to ${host}. Monet may only call localhost and auth.hackclub.com.`);
+    super(
+      `Blocked a request to ${host}. Monet may only call localhost, Hack Club Auth and Airtable.`,
+    );
     this.name = "BlockedRequestError";
   }
 }
