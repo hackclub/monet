@@ -34,6 +34,9 @@ export function createAuth(options: Options) {
     secret,
     database: drizzleAdapter(db, { provider: "pg", schema }),
     telemetry: { enabled: false },
+    // Sign-in limits count per visitor. Cloudflare sets this header and overwrites one sent by a
+    // visitor. x-forwarded-for is not used, because it holds a list that a visitor can add to.
+    advanced: { ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] } },
     // Roles are read at sign-in, so sessions end after a day and pick up entitlement changes.
     session: { expiresIn: DAY, disableSessionRefresh: true },
     user: {
