@@ -1,9 +1,9 @@
 "use client";
-import { Empty, Input, LayerCard, Table } from "@cloudflare/kumo";
+import { Input, Table } from "@cloudflare/kumo";
 import { useState } from "react";
 
 import { AddMember } from "~/components/add-member";
-import { Page, PageHeader } from "~/components/page";
+import { Nothing, Page, PageHeader } from "~/components/page";
 import { SeatMenu } from "~/components/seat-menu";
 import { SeatDetail, SeatPayment } from "~/components/seat-row";
 import { copy } from "~/lib/copy";
@@ -21,7 +21,7 @@ export function MembersView({ data }: { data: MembersData }) {
     ),
   );
   return (
-    <Page>
+    <Page wide>
       <PageHeader
         title={copy.pages.members.title}
         action={
@@ -29,7 +29,7 @@ export function MembersView({ data }: { data: MembersData }) {
         }
       />
       {seats.length === 0 ? (
-        <Empty className="enter" {...text.empty} />
+        <Nothing className="enter" {...text.empty} />
       ) : (
         <div className="enter grid grid-cols-[minmax(0,1fr)] gap-4 [--i:1]">
           <Input
@@ -41,11 +41,11 @@ export function MembersView({ data }: { data: MembersData }) {
             className="max-w-sm"
           />
           {shown.length === 0 ? (
-            <Empty {...text.noMatch} />
+            <Nothing {...text.noMatch} />
           ) : (
-            <LayerCard className="overflow-x-auto p-0">
+            <div className="-mx-4 overflow-x-auto border-b border-kumo-line sm:mx-0">
               <Table>
-                <Table.Header>
+                <Table.Header className="[&_th]:bg-transparent [&_th]:text-sm [&_th]:font-normal [&_th]:text-kumo-subtle">
                   <Table.Row>
                     <Table.Head>{text.columns.member}</Table.Head>
                     <Table.Head>{text.columns.team}</Table.Head>
@@ -58,7 +58,10 @@ export function MembersView({ data }: { data: MembersData }) {
                 </Table.Header>
                 <Table.Body>
                   {shown.map((seat) => (
-                    <Table.Row key={seat.id} className="group/row">
+                    <Table.Row
+                      key={seat.id}
+                      className="group/row border-b border-kumo-line last:border-0 even:bg-transparent hover:bg-kumo-tint"
+                    >
                       <Table.Cell>
                         <p className="whitespace-nowrap">{seat.name}</p>
                         <p className="text-kumo-subtle">{seat.email}</p>
@@ -86,7 +89,7 @@ export function MembersView({ data }: { data: MembersData }) {
                   ))}
                 </Table.Body>
               </Table>
-            </LayerCard>
+            </div>
           )}
         </div>
       )}

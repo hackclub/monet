@@ -92,6 +92,7 @@ export const copy = {
       "You were not signed in. Either you canceled, or this account does not have access to Monet.",
     notReady: "Sign-in is not set up on this server yet.",
   },
+  account: (name: string, role: string) => `Account: ${name}, ${role}`,
   role: { member: "Member", sponsor: "Sponsor", operator: "Operator", owner: "Owner" },
   dialog: { cancel: "Cancel", close: "Close" },
   failed: {

@@ -5,6 +5,10 @@
 
 @theme inline {
   --font-sans: "Inter Variable", sans-serif;
+  --font-serif: "Source Serif 4 Variable", Georgia, serif;
+  /* Kumo's switches use these two directly. */
+  --color-blue-500: #2c84db;
+  --color-blue-600: #1f6fbf;
   --ease-glide: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -22,12 +26,116 @@ body {
   color-scheme: dark;
 }
 
+/*
+ * Claude's look, set on Kumo's own tokens so every component follows: warm paper instead of gray,
+ * near-black buttons, blue for focus, switches and usage bars, and clay kept for Monet's mark.
+ * Not in a layer, so these win over the values Kumo ships.
+ */
+:root {
+  --color-kumo-canvas: light-dark(#faf9f5, #262624);
+  --color-kumo-elevated: light-dark(#f5f4ed, #1f1e1d);
+  --color-kumo-recessed: light-dark(#f0eee6, #1a1918);
+  --color-kumo-base: light-dark(#ffffff, #30302e);
+  --color-kumo-control: light-dark(#ffffff, #30302e);
+  --color-kumo-overlay: light-dark(#ffffff, #30302e);
+  --color-kumo-tint: light-dark(#f0eee6, #3b3a37);
+  --color-kumo-contrast: light-dark(#141413, #faf9f5);
+  --color-kumo-interact: light-dark(#c9c6ba, #5e5d59);
+  --color-kumo-fill: light-dark(#e8e6dc, #45443f);
+  --color-kumo-fill-hover: light-dark(#f0eee6, #45443f);
+  --color-kumo-line: light-dark(rgb(31 30 29 / 0.15), rgb(222 220 209 / 0.15));
+  --color-kumo-hairline: light-dark(rgb(31 30 29 / 0.1), rgb(222 220 209 / 0.12));
+  --color-kumo-brand: #2c84db;
+  --color-kumo-brand-hover: #1f6fbf;
+  --color-kumo-focus: #2c84db;
+  --color-kumo-danger: light-dark(#b53333, #c24a42);
+  --color-kumo-danger-tint: light-dark(#f8e9e6, #4a2624);
+  --color-kumo-warning: light-dark(#c78a26, #d9a14a);
+  --color-kumo-warning-tint: light-dark(#f6eeda, #423520);
+  --color-kumo-success: light-dark(#4f7d3a, #8fb573);
+  --color-kumo-success-tint: light-dark(#e9f1e0, #2c3a24);
+  --color-kumo-badge-secondary: light-dark(#f0eee6, #3b3a37);
+
+  --text-color-kumo-default: light-dark(#141413, #faf9f5);
+  --text-color-kumo-strong: light-dark(#141413, #faf9f5);
+  --text-color-kumo-inverse: light-dark(#faf9f5, #141413);
+  --text-color-kumo-subtle: light-dark(#65645e, #b0aea5);
+  --text-color-kumo-placeholder: light-dark(#73726c, #9c9a92);
+  --text-color-kumo-inactive: light-dark(#b0aea5, #6b6a64);
+  --text-color-kumo-brand: light-dark(#c6613f, #d97757);
+  --text-color-kumo-link: light-dark(#1b67b2, #7ab4ea);
+  --text-color-kumo-danger: light-dark(#a32d2d, #f09a90);
+  --text-color-kumo-warning: light-dark(#7d5510, #e3b566);
+  --text-color-kumo-success: light-dark(#3a6428, #a5c98a);
+}
+
+/*
+ * The few places where Kumo has no token or prop for this. They sit in the base layer because an
+ * !important there beats one in the utilities layer. Check them again when Kumo is updated.
+ */
+@layer base {
+  /* Flat main buttons: near-black on paper, paper on near-black. */
+  [data-kumo-component="Button"][style*="--color-kumo-brand"] {
+    --kumo-button-emphasis-bg: var(--color-kumo-contrast) !important;
+    --kumo-button-emphasis-ring: var(--color-kumo-contrast) !important;
+    --kumo-button-emphasis-gradient-start: var(--color-kumo-contrast) !important;
+    --kumo-button-emphasis-gradient-end: var(--color-kumo-contrast) !important;
+    color: var(--text-color-kumo-inverse) !important;
+  }
+  [data-kumo-component="Button"][style*="--color-kumo-danger"] {
+    --kumo-button-emphasis-bg: var(--color-kumo-danger) !important;
+    --kumo-button-emphasis-ring: var(--color-kumo-danger) !important;
+    --kumo-button-emphasis-gradient-start: var(--color-kumo-danger) !important;
+  }
+  [data-kumo-component="Button"][style*="--kumo-button-emphasis"]:not(:disabled):hover {
+    opacity: 0.88;
+  }
+  /* The ring is the same color as these buttons, so keyboard focus needs a gap to be seen. */
+  [data-kumo-component="Button"][style*="--kumo-button-emphasis"]:focus-visible {
+    outline: 2px solid var(--color-kumo-focus) !important;
+    outline-offset: 2px;
+  }
+  /* Small buttons at Claude's size, which is also easier to press. */
+  [data-kumo-component="Button"].h-6\.5:not(.size-6\.5) {
+    height: 2rem !important;
+    padding-inline: 0.75rem !important;
+    border-radius: 0.5rem !important;
+    font-size: 13px !important;
+  }
+  [data-kumo-component="Button"].size-6\.5 {
+    width: 2rem !important;
+    height: 2rem !important;
+    border-radius: 0.5rem !important;
+  }
+
+  /* Dialogs are one white sheet over a dimmed page, with the buttons together on the right. */
+  [data-layer-dialog-backdrop],
+  [data-sidebar-backdrop] {
+    background: rgb(20 20 19 / 0.6) !important;
+  }
+  [data-layer-dialog-backdrop] + * {
+    --color-kumo-elevated: var(--color-kumo-base);
+  }
+  [data-layer-dialog-backdrop] + * .ring-kumo-fill {
+    --tw-ring-color: transparent !important;
+  }
+  @media (width >= 40rem) {
+    [data-layer-dialog-backdrop] + * .sm\:rounded-xl {
+      border-radius: 1rem !important;
+    }
+    [data-layer-dialog-backdrop] + * .pt-1\.75.justify-between {
+      justify-content: flex-end !important;
+      padding: 0.25rem 1.125rem 1rem !important;
+    }
+  }
+}
+
 /* Sections rise into place one after another. Set --i to choose the order. */
 .enter {
   animation: enter 600ms var(--ease-glide) calc(var(--i, 0) * 70ms) backwards;
 }
 .draw {
-  transform-origin: top;
+  transform-origin: left;
   animation: draw 900ms var(--ease-glide) 300ms backwards;
 }
 @keyframes enter {
@@ -38,7 +146,7 @@ body {
 }
 @keyframes draw {
   from {
-    transform: scaleY(0);
+    transform: scaleX(0);
   }
 }
 @media (prefers-reduced-motion: reduce) {

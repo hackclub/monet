@@ -12,13 +12,17 @@ export function Centered({
 }) {
   return (
     <main className="grid min-h-svh place-items-center px-4">
-      <div className="enter grid w-full max-w-sm justify-items-start gap-6">
-        <Mark className="size-8 text-kumo-link" />
-        <div className="grid gap-1.5">
-          <h1 className="text-2xl font-semibold">{title}</h1>
-          <p className="text-kumo-subtle">{description}</p>
+      <div className="enter grid w-full max-w-md gap-8 py-12">
+        <div className="grid justify-items-center gap-3 text-center">
+          <Mark className="mb-1 size-8 text-kumo-brand" />
+          <h1 className="font-serif text-4xl tracking-tight text-balance">{title}</h1>
+          <p className="text-pretty text-kumo-subtle">{description}</p>
         </div>
-        {children}
+        {children && (
+          <div className="grid gap-6 rounded-2xl border border-kumo-line bg-kumo-base p-6 [&>button]:w-full [&>button]:justify-center">
+            {children}
+          </div>
+        )}
       </div>
     </main>
   );

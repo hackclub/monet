@@ -67,7 +67,7 @@ Barnav picked A, the Statement, on 25 December 2026.
 
 ## Where taste and Kumo disagree
 
-Kumo wins by default. These are open for Barnav:
+Kumo won by default until [Closer to Claude](#closer-to-claude) settled the first and third of these:
 
 - **Display type.** Many bookmarks use serif, mono or very large headings. Kumo keeps Inter, at 14px for content.
 - **Dark first.** About a third of the bookmarks are dark only. Monet follows the system setting and has a switch.
@@ -83,3 +83,20 @@ Barnav found the bill crowded and still. Since then:
 - **Fold what is not needed yet.** People who pay for themselves, and what happens after a failed charge, open on request.
 - **Row actions appear when a row is pointed at or focused.** Touch screens always show them.
 - **Motion explains, then stops.** Sections rise in once, a highlight slides between rows, folds open smoothly and the theme fades. Nothing loops, and all of it is off when someone asks for reduced motion.
+
+## Closer to Claude
+
+On 28 December 2026 Barnav asked for Monet to look and work like Claude. That replaces "Kumo wins by default" for colors, type, corners and page layout. Kumo still supplies the components and how they behave.
+
+- **Paper, not gray.** Warm ivory pages, a slightly darker sidebar, white cards. Dark mode uses Claude's warm charcoal.
+- **A serif for the line that matters.** Page titles and totals. Everything else stays Inter.
+- **Near-black buttons, clay for the mark.** Blue is only for focus, switches and usage bars. This replaces "blue is for the main button" in pattern 5.
+- **No top bar.** The name and fold button sit at the top of the sidebar. The account, light and dark mode, and sign out sit at the bottom. "Dry run" stays in the corner of every page.
+- **One column.** Sections run down the page with thin lines between rows, as in Claude's settings. The side rails are gone. Only the Members table is wider.
+- **The overview opens like Claude does.** The mark, then one sentence.
+
+Two things are deliberately not Claude's. Monet keeps its own mark, because the scope rules out Anthropic's logo. Anthropic's typefaces are licensed, so the serif is Source Serif 4, which is open.
+
+The colors come from published write-ups of Claude's design, which are not official and differ slightly: [shadcn.io](https://www.shadcn.io/design/claude) and [WebDesignHot](https://www.webdesignhot.com/design.md/claude-ai/). claude.ai itself was not opened, because this project never automates it.
+
+They are set on Kumo's tokens in `src/styles/globals.css`. A few rules there reach into Kumo's markup where it has no option for something. Look at buttons and dialogs again whenever Kumo is updated.

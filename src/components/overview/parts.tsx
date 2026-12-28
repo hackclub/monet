@@ -4,7 +4,7 @@ import { ClockIcon, WarningIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 
 import { GlideList } from "~/components/glide-list";
-import { Flag, RowText } from "~/components/page";
+import { Flag, Heading, RowText } from "~/components/page";
 import { Reveal } from "~/components/reveal";
 import { canChoosePlan, PlanDialog } from "~/components/plan-dialog";
 import { ChangeSeatDialog } from "~/components/seat-menu";
@@ -27,8 +27,8 @@ export function WaitingForPayment({ seats, today }: { seats: SeatView[]; today: 
       : copy.statement.tryingAgain(kind, seat.chargesOn);
   };
   return (
-    <section aria-label={copy.statement.waiting} className="enter px-2 [--i:1]">
-      <GlideList items={seats} itemKey={(seat) => seat.id}>
+    <section aria-label={copy.statement.waiting} className="enter [--i:1]">
+      <GlideList bleed items={seats} itemKey={(seat) => seat.id}>
         {(seat) => {
           const inGrace = today >= seat.graceOn;
           const Icon = inGrace ? WarningIcon : ClockIcon;
@@ -83,33 +83,35 @@ export function YourSeat({
   const onClose = () => setState((old) => ({ ...old, which: null }));
   const kind = seat.seat;
   return (
-    <section className="grid justify-items-start gap-1">
-      <h2 className="text-kumo-subtle">{copy.overview.yourSeat}</h2>
-      {kind && (
-        <p>
-          <span className="font-medium">{copy.seat[kind]}</span>
-          <span className="text-kumo-subtle">
-            , {formatCents(prices.monthly[kind])} {copy.overview.perMonth}
-          </span>
-        </p>
-      )}
-      {seat.renewalSeat && (
-        <p className="text-kumo-subtle">
-          {copy.seatMenu.switchesTo(copy.seat[seat.renewalSeat], prices.renewsOn)}
-        </p>
-      )}
-      {seat.status !== "active" && <Flag>{copy.status[seat.status]}</Flag>}
-      {seat.upgradeTo && <Flag>{copy.seatMenu.upgrading}</Flag>}
-      {seat.paidUntil && (
-        <p className="text-kumo-subtle">{copy.seatMenu.paidUntil(seat.paidUntil)}</p>
-      )}
-      {seat.donation === "active" && (
-        <p className="text-kumo-subtle">{copy.seatMenu.donation.active}</p>
-      )}
-      {seat.donation === "waiting" && <Flag>{copy.seatMenu.donation.waiting}</Flag>}
-      {seat.openPlan && <Flag>{copy.seatMenu.openPlan(seat.openPlan)}</Flag>}
+    <section className="enter flex flex-wrap items-center justify-between gap-x-8 gap-y-3 [--i:3]">
+      <div className="grid gap-1">
+        <Heading>{copy.overview.yourSeat}</Heading>
+        {kind && (
+          <p>
+            <span className="font-medium">{copy.seat[kind]}</span>
+            <span className="text-kumo-subtle">
+              , {formatCents(prices.monthly[kind])} {copy.overview.perMonth}
+            </span>
+          </p>
+        )}
+        {seat.renewalSeat && (
+          <p className="text-kumo-subtle">
+            {copy.seatMenu.switchesTo(copy.seat[seat.renewalSeat], prices.renewsOn)}
+          </p>
+        )}
+        {seat.status !== "active" && <Flag>{copy.status[seat.status]}</Flag>}
+        {seat.upgradeTo && <Flag>{copy.seatMenu.upgrading}</Flag>}
+        {seat.paidUntil && (
+          <p className="text-kumo-subtle">{copy.seatMenu.paidUntil(seat.paidUntil)}</p>
+        )}
+        {seat.donation === "active" && (
+          <p className="text-kumo-subtle">{copy.seatMenu.donation.active}</p>
+        )}
+        {seat.donation === "waiting" && <Flag>{copy.seatMenu.donation.waiting}</Flag>}
+        {seat.openPlan && <Flag>{copy.seatMenu.openPlan(seat.openPlan)}</Flag>}
+      </div>
       {seat.renews && (
-        <div className="mt-2 flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2">
           {seat.donationLink && (
             <LinkButton size="sm" variant="primary" href={seat.donationLink} external>
               {copy.seatMenu.donation.start}
@@ -147,9 +149,9 @@ export function YourSeat({
 export function RecentBills({ bills }: { bills: BillView[] }) {
   if (bills.length === 0) return null;
   return (
-    <section className="enter grid gap-2 px-2 [--i:4]">
-      <h2 className="px-4 font-medium">{copy.overview.recentBills}</h2>
-      <GlideList items={bills} itemKey={(bill) => bill.id}>
+    <section className="enter grid grid-cols-[minmax(0,1fr)] gap-2 [--i:5]">
+      <Heading>{copy.overview.recentBills}</Heading>
+      <GlideList bleed items={bills} itemKey={(bill) => bill.id}>
         {(bill) => <BillRow bill={bill} />}
       </GlideList>
     </section>
@@ -175,17 +177,17 @@ export function Schedule({ cycle, today }: { cycle: CycleView; today: string }) 
   const { usual, ifUnpaid } = splitSchedule(cycle.steps);
   const next = usual.find((step) => step.on >= today)?.id;
   return (
-    <section className="grid gap-4">
-      <h2 className="text-kumo-subtle">{copy.statement.schedule}</h2>
-      <ol className="relative grid gap-5">
-        <span aria-hidden className="draw absolute top-2 bottom-2 left-[3px] w-px bg-kumo-line" />
+    <section className="enter grid grid-cols-[minmax(0,1fr)] gap-4 [--i:4]">
+      <Heading>{copy.statement.schedule}</Heading>
+      <ol className="relative grid auto-cols-fr grid-flow-col">
+        <span aria-hidden className="draw absolute inset-x-0 top-[3px] h-px bg-kumo-line" />
         {usual.map((step) => (
-          <li key={step.id} className="relative flex items-baseline gap-4">
+          <li key={step.id} className="relative grid gap-0.5 pr-4">
             <span
               aria-hidden
-              className={`size-[7px] shrink-0 -translate-y-px rounded-full ${step.id === next ? "bg-kumo-contrast" : "bg-kumo-fill-hover"}`}
+              className={`mb-2 size-[7px] rounded-full ${step.id === next ? "bg-kumo-contrast" : "bg-kumo-interact"}`}
             />
-            <span className={`flex-1 ${step.id === next ? "font-medium" : ""}`}>
+            <span className={step.id === next ? "font-medium" : ""}>
               {copy.steps[step.id].name}
             </span>
             <time dateTime={step.on} className="text-kumo-subtle tabular-nums">

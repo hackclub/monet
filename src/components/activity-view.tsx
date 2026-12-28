@@ -1,8 +1,6 @@
 "use client";
-import { Empty } from "@cloudflare/kumo";
-
 import { GlideList } from "~/components/glide-list";
-import { Page, PageHeader, RowText } from "~/components/page";
+import { Heading, Nothing, Page, PageHeader, RowText } from "~/components/page";
 import { copy } from "~/lib/copy";
 import { formatLongDay } from "~/lib/format";
 import type { ActivityItem } from "~/server/views/pages";
@@ -18,17 +16,17 @@ export function ActivityView({ items }: { items: ActivityItem[] }) {
   return (
     <Page>
       <PageHeader title={copy.pages.activity.title} />
-      {days.length === 0 && <Empty className="enter" {...text.empty} />}
+      {days.length === 0 && <Nothing className="enter" {...text.empty} />}
       {days.map(([day, list], i) => (
         <section
           key={day}
-          className="enter grid gap-2"
+          className="enter grid grid-cols-[minmax(0,1fr)] gap-2"
           style={{ "--i": Math.min(i + 1, 6) } as React.CSSProperties}
         >
-          <h2 className="px-4 text-kumo-subtle">
+          <Heading>
             <time dateTime={day}>{formatLongDay(day)}</time>
-          </h2>
-          <GlideList items={list} itemKey={(item) => item.id}>
+          </Heading>
+          <GlideList bleed items={list} itemKey={(item) => item.id}>
             {(item) => (
               <RowText title={describe(item)}>
                 {item.text && <span>{item.text}</span>}
