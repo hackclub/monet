@@ -12,7 +12,7 @@ export function Centered({
 }) {
   return (
     <main className="grid min-h-svh place-items-center px-4">
-      <div className="enter grid w-full max-w-md gap-8 py-12">
+      <div className="slide-up grid w-full max-w-md gap-8 py-12">
         <div className="grid justify-items-center gap-3 text-center">
           <Mark className="mb-1 size-8 text-kumo-brand" />
           <h1 className="font-serif text-4xl tracking-tight text-balance">{title}</h1>

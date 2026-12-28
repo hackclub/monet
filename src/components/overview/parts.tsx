@@ -27,7 +27,7 @@ export function WaitingForPayment({ seats, today }: { seats: SeatView[]; today: 
       : copy.statement.tryingAgain(kind, seat.chargesOn);
   };
   return (
-    <section aria-label={copy.statement.waiting} className="enter [--i:1]">
+    <section aria-label={copy.statement.waiting}>
       <GlideList bleed items={seats} itemKey={(seat) => seat.id}>
         {(seat) => {
           const inGrace = today >= seat.graceOn;
@@ -83,7 +83,7 @@ export function YourSeat({
   const onClose = () => setState((old) => ({ ...old, which: null }));
   const kind = seat.seat;
   return (
-    <section className="enter flex flex-wrap items-center justify-between gap-x-8 gap-y-3 [--i:3]">
+    <section className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
       <div className="grid gap-1">
         <Heading>{copy.overview.yourSeat}</Heading>
         {kind && (
@@ -149,7 +149,7 @@ export function YourSeat({
 export function RecentBills({ bills }: { bills: BillView[] }) {
   if (bills.length === 0) return null;
   return (
-    <section className="enter grid grid-cols-[minmax(0,1fr)] gap-2 [--i:5]">
+    <section className="grid grid-cols-[minmax(0,1fr)] gap-2">
       <Heading>{copy.overview.recentBills}</Heading>
       <GlideList bleed items={bills} itemKey={(bill) => bill.id}>
         {(bill) => <BillRow bill={bill} />}
@@ -177,10 +177,10 @@ export function Schedule({ cycle, today }: { cycle: CycleView; today: string }) 
   const { usual, ifUnpaid } = splitSchedule(cycle.steps);
   const next = usual.find((step) => step.on >= today)?.id;
   return (
-    <section className="enter grid grid-cols-[minmax(0,1fr)] gap-4 [--i:4]">
+    <section className="grid grid-cols-[minmax(0,1fr)] gap-4">
       <Heading>{copy.statement.schedule}</Heading>
       <ol className="relative grid auto-cols-fr grid-flow-col">
-        <span aria-hidden className="draw absolute inset-x-0 top-[3px] h-px bg-kumo-line" />
+        <span aria-hidden className="absolute inset-x-0 top-[3px] h-px bg-kumo-line" />
         {usual.map((step) => (
           <li key={step.id} className="relative grid gap-0.5 pr-4">
             <span

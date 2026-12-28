@@ -18,7 +18,7 @@ export function PageHeader({
   greeting?: boolean;
 }) {
   return (
-    <header className="enter flex flex-wrap items-start justify-between gap-x-8 gap-y-6">
+    <header className="flex flex-wrap items-start justify-between gap-x-8 gap-y-6">
       <div className="grid gap-2">
         <h1
           className={`font-serif tracking-tight text-balance ${greeting ? "text-3xl sm:text-4xl" : "text-3xl"}`}
@@ -59,7 +59,7 @@ type Tab = { value: string; label: string; count?: number; content: React.ReactN
 export function PageTabs({ tabs, start }: { tabs: [Tab, ...Tab[]]; start?: string }) {
   const [value, setValue] = useState(start ?? tabs[0].value);
   return (
-    <div className="enter grid grid-cols-[minmax(0,1fr)] gap-6 [--i:1]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <Tabs
         variant="segmented"
         className="w-fit max-w-full"
@@ -70,9 +70,7 @@ export function PageTabs({ tabs, start }: { tabs: [Tab, ...Tab[]]; start?: strin
           label: tab.count ? `${tab.label} (${tab.count})` : tab.label,
         }))}
       />
-      <div key={value} className="enter">
-        {tabs.find((tab) => tab.value === value)?.content}
-      </div>
+      <div key={value}>{tabs.find((tab) => tab.value === value)?.content}</div>
     </div>
   );
 }

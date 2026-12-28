@@ -82,7 +82,7 @@ Barnav found the bill crowded and still. Since then:
 - **Status only when something is not normal.** Three "Active" badges said nothing, and hid the one that mattered.
 - **Fold what is not needed yet.** People who pay for themselves, and what happens after a failed charge, open on request.
 - **Row actions appear when a row is pointed at or focused.** Touch screens always show them.
-- **Motion explains, then stops.** Sections rise in once, a highlight slides between rows, folds open smoothly and the theme fades. Nothing loops, and all of it is off when someone asks for reduced motion.
+- **Motion explains, then stops.** A highlight slides between rows, folds open smoothly and the theme fades. All of it is off when someone asks for reduced motion. How pages arrive changed later: see [Moving between pages](#moving-between-pages).
 
 ## Closer to Claude
 
@@ -100,3 +100,11 @@ Two things are deliberately not Claude's. Monet keeps its own mark, because the 
 The colors come from published write-ups of Claude's design, which are not official and differ slightly: [shadcn.io](https://www.shadcn.io/design/claude) and [WebDesignHot](https://www.webdesignhot.com/design.md/claude-ai/). claude.ai itself was not opened, because this project never automates it.
 
 They are set on Kumo's tokens in `src/styles/globals.css`. A few rules there reach into Kumo's markup where it has no option for something. Look at buttons and dialogs again whenever Kumo is updated.
+
+## Moving between pages
+
+On 28 December 2026 Barnav said the loading animations between pages looked AI-made. Sections used to fade and rise one after another on every page.
+
+- **One slide.** The whole page slides up 24px in 280ms, once. Nothing inside it moves on its own, and switching tabs does not animate.
+- **Skeletons in the page's real shape.** [Skullet](https://skullet.lochie.me/) measures them from the page itself, drawn with the sample data in `src/lib/samples.ts`. They wait 150ms, so fast pages do not flash one.
+- **Skeletons pulse slowly.** This is the one thing that loops, and only while something is loading.

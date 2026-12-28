@@ -41,7 +41,7 @@ export function AdminView({ data }: { data: AdminData }) {
           description={text.lowDetail}
         />
       )}
-      <div className="enter grid grid-cols-[minmax(0,1fr)] gap-12 [--i:1]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-12">
         <section className="grid gap-3">
           <Meter
             label={text.meter}

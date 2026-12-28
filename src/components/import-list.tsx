@@ -90,7 +90,7 @@ function ImportDialog(control: DialogControl) {
         />
       )}
       {found && (
-        <div className="enter grid gap-3">
+        <div className="slide-up grid gap-3">
           <p>{text.people(found.people, found.standard, found.premium, found.none)}</p>
           <ul className="grid gap-1 text-kumo-subtle">
             <li>{text.saved(formatDay(found.savedOn))}</li>

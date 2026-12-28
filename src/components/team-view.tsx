@@ -36,24 +36,20 @@ export function TeamView({ data }: { data: TeamData }) {
         }
         action={<AddMember prices={options.prices} />}
       />
-      {requests.length > 0 && (
-        <div className="enter [--i:1]">
-          <Rows title={copy.teamPage.requests} items={requests} itemKey={(r) => r.id}>
-            {(request) => (
-              <>
-                <RowText title={copy.teamPage.wants(request.name, copy.seat[request.seat])}>
-                  {request.seat === "premium" && copy.teamPage.wantsDetail(today.upgrade)}
-                </RowText>
-                <Answer
-                  name={request.name}
-                  pending={answer.isPending && answer.variables.requestId === request.id}
-                  onAnswer={(accept) => answer.mutate({ requestId: request.id, accept })}
-                />
-              </>
-            )}
-          </Rows>
-        </div>
-      )}
+      <Rows title={copy.teamPage.requests} items={requests} itemKey={(r) => r.id}>
+        {(request) => (
+          <>
+            <RowText title={copy.teamPage.wants(request.name, copy.seat[request.seat])}>
+              {request.seat === "premium" && copy.teamPage.wantsDetail(today.upgrade)}
+            </RowText>
+            <Answer
+              name={request.name}
+              pending={answer.isPending && answer.variables.requestId === request.id}
+              onAnswer={(accept) => answer.mutate({ requestId: request.id, accept })}
+            />
+          </>
+        )}
+      </Rows>
       <PageTabs
         tabs={[
           {
