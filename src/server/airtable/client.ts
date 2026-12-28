@@ -31,7 +31,8 @@ const schema = z.object({
     z.object({
       id: z.string(),
       name: z.string(),
-      fields: z.array(z.object({ name: z.string() })),
+      primaryFieldId: z.string(),
+      fields: z.array(z.object({ id: z.string(), name: z.string() })),
     }),
   ),
 });
@@ -98,12 +99,24 @@ export class Airtable {
       { performUpsert: { fieldsToMergeOn: [column] } },
     );
 
-  /** Adds the tables and columns that are missing. Never changes or removes one. */
-  async addMissing(wanted: Record<string, Column[]>) {
+  /**
+   * Adds the tables and columns that are missing. Never removes one. Airtable cannot change which
+   * column names a row, so a table in `firstColumn` that starts with another one is renamed, and a
+   * new one takes its place.
+   */
+  async addMissing(wanted: Record<string, Column[]>, firstColumn: string[] = []) {
     const { tables } = schema.parse(await this.request(`meta/bases/${this.base}/tables`, "GET"));
     const added: string[] = [];
     for (const [name, fields] of Object.entries(wanted)) {
-      const table = tables.find((one) => one.name === name);
+      let table = tables.find((one) => one.name === name);
+      const first = table?.fields.find((field) => field.id === table?.primaryFieldId);
+      if (table && firstColumn.includes(name) && first?.name !== fields[0]!.name) {
+        const old = `${name} (old)`;
+        // A name that is taken is refused, so an earlier old table is never written over.
+        await this.request(`meta/bases/${this.base}/tables/${table.id}`, "PATCH", { name: old });
+        added.push(`${old}, which can be deleted`);
+        table = undefined;
+      }
       if (!table) {
         await this.request(`meta/bases/${this.base}/tables`, "POST", { name, fields });
         added.push(name);
