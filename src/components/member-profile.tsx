@@ -1,7 +1,17 @@
 "use client";
 import { Button, LayerDialog } from "@cloudflare/kumo";
+import {
+  CalendarBlankIcon,
+  CaretRightIcon,
+  ChatTextIcon,
+  LinkIcon,
+  UsersIcon,
+  WalletIcon,
+  type Icon as IconType,
+} from "@phosphor-icons/react";
 import { useState } from "react";
 
+import { Avatar } from "~/components/avatar";
 import { canChoosePlan } from "~/components/plan-dialog";
 import { holdsSeat, useSeatDialogs } from "~/components/seat-menu";
 import { BillStatus, SeatDetail } from "~/components/seat-row";
@@ -21,6 +31,7 @@ export function MemberName({ seat, children }: { seat: SeatView; children?: Reac
     { enabled: open, retry: false },
   );
   const close = () => setOpen(false);
+  const name = profile.data?.seat.name ?? seat.name;
   return (
     <>
       <button
@@ -34,14 +45,17 @@ export function MemberName({ seat, children }: { seat: SeatView; children?: Reac
       </button>
       <LayerDialog.Root open={open} onOpenChange={setOpen}>
         <LayerDialog.Content closeLabel={copy.dialog.close}>
-          <LayerDialog.Title>{profile.data?.seat.name ?? seat.name}</LayerDialog.Title>
+          <LayerDialog.Title>
+            <Avatar name={name} className="mb-3 size-12 bg-kumo-fill text-base" />
+            <span className="font-serif text-2xl font-normal">{name}</span>
+          </LayerDialog.Title>
           <LayerDialog.Description>{seat.email}</LayerDialog.Description>
           <LayerDialog.Body>
             {profile.data ? (
               <Details profile={profile.data} onRemoved={close} />
             ) : (
               // As tall as the usual profile, so the dialog does not jump when it arrives.
-              <div className="min-h-80" aria-busy={!profile.isError}>
+              <div className="min-h-96" aria-busy={!profile.isError}>
                 {profile.isError && <p className="text-kumo-subtle">{text.failed}</p>}
               </div>
             )}
@@ -63,7 +77,7 @@ function Details({ profile, onRemoved }: { profile: Profile; onRemoved: () => vo
     onRemoved,
   });
   const isSponsor = seat.personId === seat.team.sponsorId;
-  // The other lines say these already.
+  // The rest of the profile says these already.
   const rest = {
     ...seat,
     seat: null,
@@ -75,79 +89,86 @@ function Details({ profile, onRemoved }: { profile: Profile; onRemoved: () => vo
     : seat.paidUntil
       ? copy.seatMenu.paidUntil(seat.paidUntil)
       : copy.plan.eachMonth;
+  const canEdit = holdsSeat(seat) && changeSeat !== "deny";
   return (
-    <>
-      <dl className="divide-y divide-kumo-line">
-        {manage && !seat.linked && (
-          <Line label={text.name} action={text.change} onAction={show("name")}>
-            {seat.name}
-          </Line>
-        )}
-        <Line
-          label={text.seat}
-          action={holdsSeat(seat) && changeSeat !== "deny" && text.change}
-          onAction={show("seat")}
-        >
-          {seat.seat && text.price(copy.seat[seat.seat], prices.monthly[seat.seat])}
-          <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-kumo-subtle">
-            <SeatDetail seat={rest} renewsOn={prices.renewsOn} />
-          </span>
-        </Line>
-        <Line label={text.payer} action={manage && text.change} onAction={show("payer")}>
-          {seat.payer.name}
-          {seat.source && (
-            <span className="block text-kumo-subtle">{text.from(seat.source.label)}</span>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg bg-kumo-tint p-4">
+        <div className="grid gap-1">
+          <p className="text-kumo-subtle">{seat.seat ? copy.seat[seat.seat] : text.seat}</p>
+          {seat.seat ? (
+            <p className="font-serif text-2xl tabular-nums">
+              {formatCents(prices.monthly[seat.seat])}
+              <span className="ml-2 font-sans text-base text-kumo-subtle">{text.aMonth}</span>
+            </p>
+          ) : (
+            <p className="font-serif text-2xl">{text.noSeat}</p>
           )}
-        </Line>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-kumo-subtle empty:hidden">
+            <SeatDetail seat={rest} renewsOn={prices.renewsOn} />
+          </div>
+        </div>
+        {canEdit && <Button onClick={show("seat")}>{copy.seatMenu.seat}</Button>}
+      </div>
+
+      <ul className="-mx-2 grid grid-cols-[minmax(0,1fr)] gap-1">
+        <Item icon={WalletIcon} label={text.payer} onOpen={manage && show("payer")}>
+          {seat.payer.name}
+          {seat.source && <span className="text-kumo-subtle"> {text.from(seat.source.label)}</span>}
+        </Item>
         {canChoosePlan(seat, me) && (
-          <Line label={text.plan} action={text.change} onAction={show("plan")}>
+          <Item icon={CalendarBlankIcon} label={text.plan} onOpen={show("plan")}>
             {plan}
-          </Line>
+          </Item>
         )}
-        {!isSponsor && (
-          <Line
-            label={text.purpose}
-            action={manage && (seat.purpose ? text.change : text.add)}
-            onAction={show("purpose")}
-          >
-            <span className="wrap-anywhere whitespace-pre-line">
-              {seat.purpose ?? <span className="text-kumo-subtle">{copy.seatMenu.noPurpose}</span>}
-            </span>
-          </Line>
-        )}
-        <Line label={text.team} action={manage && text.move} onAction={show("move")}>
+        <Item icon={UsersIcon} label={text.team} onOpen={manage && show("move")}>
           {seat.team.name}
           {!isSponsor && (
-            <span className="block text-kumo-subtle">{text.sponsoredBy(seat.team.sponsor)}</span>
+            <span className="text-kumo-subtle">{text.sponsoredBy(seat.team.sponsor)}</span>
           )}
-        </Line>
-        {manage && (
-          <Line label={text.monet} action={!seat.linked && text.link} onAction={show("link")}>
-            {seat.linked ? text.linked : copy.seatMenu.notLinked}
-          </Line>
+        </Item>
+        {!isSponsor && (
+          <Item icon={ChatTextIcon} label={text.purpose} onOpen={manage && show("purpose")}>
+            {seat.purpose ?? <span className="text-kumo-subtle">{copy.seatMenu.noPurpose}</span>}
+          </Item>
         )}
-        {bills.length > 0 && (
-          <Line label={text.bills}>
-            <ul className="grid gap-2">
-              {bills.map((bill) => (
-                <li key={bill.id} className="flex justify-between gap-4">
-                  <span>
-                    {copy.billKind[bill.kind]}
-                    <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-kumo-subtle">
-                      <span className="tabular-nums">{copy.billingPage.sent(bill.on)}</span>
-                      <span>{bill.code}</span>
-                      <BillStatus bill={bill} />
-                    </span>
-                  </span>
-                  <span className="font-medium tabular-nums">{formatCents(bill.cents)}</span>
-                </li>
-              ))}
-            </ul>
-          </Line>
+        {manage && !seat.linked && (
+          <Item icon={LinkIcon} label={copy.seatMenu.notLinked} onOpen={show("link")}>
+            {text.link}
+          </Item>
         )}
-      </dl>
+      </ul>
+
+      {bills.length > 0 && (
+        <section className="grid grid-cols-[minmax(0,1fr)] gap-3">
+          <h3 className="font-semibold">{text.bills}</h3>
+          <ul className="grid gap-3">
+            {bills.map((bill) => (
+              <li key={bill.id} className="flex items-center gap-4">
+                <div className="min-w-0 flex-1">
+                  <p>{copy.billKind[bill.kind]}</p>
+                  <p className="flex flex-wrap gap-x-3 text-kumo-subtle">
+                    <span className="tabular-nums">{copy.billingPage.sent(bill.on)}</span>
+                    <span>{bill.code}</span>
+                  </p>
+                </div>
+                <BillStatus bill={bill} />
+                <span className="min-w-16 text-right font-medium tabular-nums">
+                  {formatCents(bill.cents)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {manage && (
-        <div className="mt-2 flex justify-end gap-2 border-t border-kumo-line pt-4">
+        <div className="flex flex-wrap items-center gap-2 border-t border-kumo-line pt-4">
+          {!seat.linked && (
+            <Button size="sm" variant="ghost" className="-ml-3" onClick={show("name")}>
+              {text.rename}
+            </Button>
+          )}
+          <span className="flex-1" />
           {seat.status !== "suspended" && (
             <Button size="sm" variant="ghost" onClick={show("suspend")}>
               {copy.seatMenu.suspend}
@@ -159,33 +180,50 @@ function Details({ profile, onRemoved }: { profile: Profile; onRemoved: () => vo
         </div>
       )}
       {dialogs}
-    </>
+    </div>
   );
 }
 
-/** One thing about them, with its own way to change it. */
-function Line({
+/** One thing about them. The whole line opens the dialog that changes it. */
+function Item({
+  icon: Icon,
   label,
-  action,
-  onAction,
+  onOpen,
   children,
 }: {
+  icon: IconType;
   label: string;
-  action?: string | false;
-  onAction?: () => void;
+  onOpen?: (() => void) | false;
   children: React.ReactNode;
 }) {
+  const inside = (
+    <>
+      <Icon aria-hidden size={20} className="mt-0.5 shrink-0 self-start text-kumo-subtle" />
+      <span className="grid min-w-0 flex-1">
+        <span className="text-sm text-kumo-subtle">{label} </span>
+        <span className="wrap-anywhere whitespace-pre-line">{children}</span>
+      </span>
+    </>
+  );
+  const line = "flex w-full items-center gap-3 rounded-lg p-2 text-left";
   return (
-    <div className="flex items-start gap-4 py-2 max-sm:flex-wrap max-sm:gap-y-0">
-      <dt className="w-24 shrink-0 py-1 text-kumo-subtle max-sm:w-full max-sm:pb-0">{label}</dt>
-      <dd className="min-w-0 flex-1 py-1">{children}</dd>
-      {action && (
-        <dd className="-mr-3">
-          <Button size="sm" variant="ghost" onClick={onAction} aria-label={`${action}: ${label}`}>
-            {action}
-          </Button>
-        </dd>
+    <li>
+      {onOpen ? (
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          onClick={onOpen}
+          className={`group/item cursor-pointer transition-colors outline-none hover:bg-kumo-tint focus-visible:ring-2 focus-visible:ring-kumo-focus ${line}`}
+        >
+          {inside}
+          <CaretRightIcon
+            aria-hidden
+            className="shrink-0 text-kumo-subtle transition-transform group-hover/item:translate-x-0.5 motion-reduce:transition-none"
+          />
+        </button>
+      ) : (
+        <div className={line}>{inside}</div>
       )}
-    </div>
+    </li>
   );
 }
