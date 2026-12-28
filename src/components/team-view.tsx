@@ -1,6 +1,7 @@
 "use client";
 import { AddMember } from "~/components/add-member";
 import { Page, PageHeader, PageTabs, Rows, RowText } from "~/components/page";
+import { MemberName } from "~/components/member-profile";
 import { SeatMenu } from "~/components/seat-menu";
 import { SeatDetail } from "~/components/seat-row";
 import { Answer, Transfers } from "~/components/transfers";
@@ -62,7 +63,7 @@ export function TeamView({ data }: { data: TeamData }) {
                     <RowText
                       title={
                         <>
-                          {seat.name}
+                          <MemberName seat={seat} />
                           {seat.personId === me && (
                             <span className="text-kumo-subtle"> ({copy.overview.you})</span>
                           )}

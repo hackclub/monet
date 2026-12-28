@@ -13,11 +13,28 @@ import type { Choices } from "~/server/views/pages";
 import type { PriceView, SeatView } from "~/server/views/seats";
 import { api } from "~/trpc/react";
 
-type Which = "link" | "purpose" | "seat" | "plan" | "payer" | "move" | "suspend" | "remove";
+type Which =
+  | "link"
+  | "name"
+  | "purpose"
+  | "seat"
+  | "plan"
+  | "payer"
+  | "move"
+  | "suspend"
+  | "remove";
 type Props = { seat: SeatView; options: Choices; me: string; operator?: boolean };
 
-/** Everything a sponsor or operator can do with one seat. */
-export function SeatMenu({ seat, options, me, operator = false }: Props) {
+export const holdsSeat = (seat: SeatView) => ["active", "invited", "queued"].includes(seat.status);
+
+/** The dialogs that change a seat, and a way to open each. */
+export function useSeatDialogs({
+  seat,
+  options,
+  operator = false,
+  asks = false,
+  onRemoved,
+}: Omit<Props, "me"> & { asks?: boolean; onRemoved?: () => void }) {
   // The count gives each opening a fresh form, and still lets the dialog animate closed.
   const [state, setState] = useState<{ which: Which | null; count: number }>({
     which: null,
@@ -29,8 +46,8 @@ export function SeatMenu({ seat, options, me, operator = false }: Props) {
     open: state.which === which,
     onClose: () => setState((old) => ({ ...old, which: null })),
   });
-  const holdsSeat = ["active", "invited", "queued"].includes(seat.status);
   const { key: seatKey, ...seatDialog } = control("seat");
+  const { key: nameKey, ...nameDialog } = control("name");
   const { key: purposeKey, ...purposeDialog } = control("purpose");
   const { key: linkKey, ...linkDialog } = control("link");
   const { key: planKey, ...planDialog } = control("plan");
@@ -38,6 +55,31 @@ export function SeatMenu({ seat, options, me, operator = false }: Props) {
   const { key: moveKey, ...moveDialog } = control("move");
   const { key: suspendKey, ...suspendDialog } = control("suspend");
   const { key: removeKey, ...removeDialog } = control("remove");
+  const dialogs = (
+    <>
+      <ChangeSeatDialog
+        key={seatKey}
+        {...seatDialog}
+        seat={seat}
+        prices={options.prices}
+        asks={asks}
+      />
+      <NameDialog key={nameKey} {...nameDialog} seat={seat} />
+      <PurposeDialog key={purposeKey} {...purposeDialog} seat={seat} />
+      <SetupLinkDialog key={linkKey} {...linkDialog} seat={seat} />
+      <PlanDialog key={planKey} {...planDialog} seat={seat} prices={options.prices} />
+      <PayerDialog key={payerKey} {...payerDialog} seat={seat} options={options} />
+      <MoveDialog key={moveKey} {...moveDialog} seat={seat} options={options} operator={operator} />
+      <SuspendDialog key={suspendKey} {...suspendDialog} seat={seat} />
+      <RemoveDialog key={removeKey} {...removeDialog} seat={seat} onRemoved={onRemoved} />
+    </>
+  );
+  return { show, dialogs };
+}
+
+/** Everything a sponsor or operator can do with one seat. */
+export function SeatMenu({ seat, options, me, operator }: Props) {
+  const { show, dialogs } = useSeatDialogs({ seat, options, operator });
   return (
     <>
       <DropdownMenu>
@@ -50,12 +92,13 @@ export function SeatMenu({ seat, options, me, operator = false }: Props) {
               icon={<DotsThreeIcon weight="bold" />}
               aria-label={copy.seatMenu.label(seat.name)}
               // Hidden until the row is pointed at or focused. Touch screens always show it.
-              className="transition-opacity duration-200 group-hover/row:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100 [@media(hover:hover)]:not-group-hover/row:not-focus-visible:not-data-popup-open:opacity-0"
+              // It sits above the name, whose click area covers the whole row.
+              className="relative z-10 transition-opacity duration-200 group-hover/row:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100 [@media(hover:hover)]:not-group-hover/row:not-focus-visible:not-data-popup-open:opacity-0"
             />
           }
         />
         <DropdownMenu.Content>
-          {holdsSeat && (
+          {holdsSeat(seat) && (
             <DropdownMenu.Item onClick={show("seat")}>{copy.seatMenu.seat}</DropdownMenu.Item>
           )}
           {canChoosePlan(seat, me) && (
@@ -80,14 +123,7 @@ export function SeatMenu({ seat, options, me, operator = false }: Props) {
           </DropdownMenu.Item>
         </DropdownMenu.Content>
       </DropdownMenu>
-      <ChangeSeatDialog key={seatKey} {...seatDialog} seat={seat} prices={options.prices} />
-      <PurposeDialog key={purposeKey} {...purposeDialog} seat={seat} />
-      <SetupLinkDialog key={linkKey} {...linkDialog} seat={seat} />
-      <PlanDialog key={planKey} {...planDialog} seat={seat} prices={options.prices} />
-      <PayerDialog key={payerKey} {...payerDialog} seat={seat} options={options} />
-      <MoveDialog key={moveKey} {...moveDialog} seat={seat} options={options} operator={operator} />
-      <SuspendDialog key={suspendKey} {...suspendDialog} seat={seat} />
-      <RemoveDialog key={removeKey} {...removeDialog} seat={seat} />
+      {dialogs}
     </>
   );
 }
@@ -136,6 +172,32 @@ export function ChangeSeatDialog({
           />
         ))}
       </Radio.Group>
+    </ActionDialog>
+  );
+}
+
+function NameDialog({ seat, ...control }: DialogControl & { seat: SeatView }) {
+  const [name, setName] = useState(seat.name);
+  const change = useChange();
+  const save = api.members.rename.useMutation(change(copy.rename.done, control.onClose));
+  return (
+    <ActionDialog
+      {...control}
+      title={copy.rename.title(seat.name)}
+      description={copy.rename.description}
+      submit={copy.rename.submit}
+      pending={save.isPending}
+      disabled={!name.trim() || name.trim() === seat.name}
+      onSubmit={() => save.mutate({ accountId: seat.id, name })}
+    >
+      <Input
+        label={copy.add.name}
+        required
+        maxLength={100}
+        autoComplete="off"
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+      />
     </ActionDialog>
   );
 }
@@ -276,10 +338,19 @@ function SuspendDialog({ seat, ...control }: DialogControl & { seat: SeatView })
   );
 }
 
-function RemoveDialog({ seat, ...control }: DialogControl & { seat: SeatView }) {
+function RemoveDialog({
+  seat,
+  onRemoved,
+  ...control
+}: DialogControl & { seat: SeatView; onRemoved?: () => void }) {
   const [typed, setTyped] = useState("");
   const change = useChange();
-  const save = api.members.end.useMutation(change(copy.remove.done, control.onClose));
+  const save = api.members.end.useMutation(
+    change(copy.remove.done, () => {
+      control.onClose();
+      onRemoved?.();
+    }),
+  );
   return (
     <ActionDialog
       {...control}

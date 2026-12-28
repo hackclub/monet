@@ -7,10 +7,12 @@ import {
   answerSeatRequest,
   changeSeat,
   endSeat,
+  renameMember,
   setPurpose,
 } from "~/server/actions/seats";
 import { answerMove, moveMember, remind, setPayer } from "~/server/actions/teams";
 import { createTRPCRouter, signedInProcedure } from "~/server/api/trpc";
+import { memberProfile } from "~/server/views/pages";
 
 const id = z.uuid();
 const seat = z.enum(["standard", "premium"]);
@@ -18,6 +20,9 @@ const payer = z.enum(["sponsor", "member"]);
 
 /** Each action looks up who the member belongs to and checks permission itself. */
 export const membersRouter = createTRPCRouter({
+  profile: signedInProcedure
+    .input(z.object({ accountId: id }))
+    .query(({ ctx, input }) => memberProfile(ctx, input.accountId)),
   add: signedInProcedure
     .input(
       z.object({
@@ -49,6 +54,9 @@ export const membersRouter = createTRPCRouter({
   setPurpose: signedInProcedure
     .input(z.object({ accountId: id, purpose: z.string().max(500) }))
     .mutation(({ ctx, input }) => setPurpose(ctx, input)),
+  rename: signedInProcedure
+    .input(z.object({ accountId: id, name: z.string().max(100) }))
+    .mutation(({ ctx, input }) => renameMember(ctx, input)),
   setPlan: signedInProcedure
     .input(
       z.object({

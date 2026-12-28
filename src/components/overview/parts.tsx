@@ -4,6 +4,7 @@ import { ClockIcon, WarningIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 
 import { GlideList } from "~/components/glide-list";
+import { MemberName } from "~/components/member-profile";
 import { Flag, Heading, RowText } from "~/components/page";
 import { Reveal } from "~/components/reveal";
 import { canChoosePlan, PlanDialog } from "~/components/plan-dialog";
@@ -41,11 +42,14 @@ export function WaitingForPayment({ seats, today }: { seats: SeatView[]; today: 
                 <Icon size={18} weight="bold" />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="font-medium">{copy.statement.notPaid(seat.name)}</p>
+                <p className="font-medium">
+                  <MemberName seat={seat}>{copy.statement.notPaid(seat.name)}</MemberName>
+                </p>
                 <p className="text-kumo-subtle">{detail(seat)}</p>
               </div>
               <Button
                 size="sm"
+                className="relative z-10"
                 loading={remind.isPending && remind.variables.accountId === seat.id}
                 onClick={() => remind.mutate({ accountId: seat.id })}
                 aria-label={copy.statement.remindName(seat.name)}

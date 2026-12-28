@@ -3,6 +3,7 @@ import { LayerCard } from "@cloudflare/kumo";
 
 import { AddMember } from "~/components/add-member";
 import { GlideList } from "~/components/glide-list";
+import { MemberName } from "~/components/member-profile";
 import { Nothing, Page, PageHeader, RowText } from "~/components/page";
 import { Reveal } from "~/components/reveal";
 import { SeatDetail, SeatPayment } from "~/components/seat-row";
@@ -37,7 +38,7 @@ export function StatementOverview({ data }: { data: OverviewData }) {
           <RowText
             title={
               <>
-                {seat.name}
+                <MemberName seat={seat} />
                 {seat.personId === viewer.personId && (
                   <span className="text-kumo-subtle"> ({copy.overview.you})</span>
                 )}
