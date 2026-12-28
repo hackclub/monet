@@ -497,6 +497,22 @@ export async function memberProfile(ctx: ViewContext, accountId: string) {
   };
 }
 
+/** How much work waits for an admin, for the admin overview and the sidebar. */
+export async function waitingCounts(ctx: ViewContext) {
+  const [queue, mcp] = await Promise.all([
+    queuePage(ctx),
+    ctx.db.$count(mcpRequests, eq(mcpRequests.status, "waiting")),
+  ]);
+  return {
+    tasks: queue.tasks.length,
+    oldestDays: queue.tasks[0]?.days ?? 0,
+    moves: queue.moves.length,
+    refunds: queue.refunds.length + queue.donations.length,
+    mismatches: queue.mismatches.length + queue.unknown.length,
+    mcp,
+  };
+}
+
 export async function adminPage(ctx: ViewContext) {
   const { db, today } = ctx;
   const { renewsOn } = cycleOn(today);
@@ -507,12 +523,11 @@ export async function adminPage(ctx: ViewContext) {
       .innerJoin(paymentBatches, eq(paymentBatches.id, paymentBatchBills.batchId))
       .where(and(eq(paymentBatchBills.billId, bills.id), eq(paymentBatches.status, "failed"))),
   );
-  const [seats, taken, prices, queue, mcpWaiting, [cycle], money, plans] = await Promise.all([
+  const [seats, taken, prices, queue, [cycle], money, plans] = await Promise.all([
     seatViews(ctx),
     countTakenSeats(db),
     priceView(ctx),
-    queuePage(ctx),
-    db.$count(mcpRequests, eq(mcpRequests.status, "waiting")),
+    waitingCounts(ctx),
     db.select().from(cycles).where(eq(cycles.renewsOn, renewsOn)),
     db
       .select({
@@ -546,14 +561,7 @@ export async function adminPage(ctx: ViewContext) {
       premium: active.filter((s) => s.seat === "premium").length,
       waiting: taken - active.length,
     },
-    queue: {
-      tasks: queue.tasks.length,
-      oldestDays: queue.tasks[0]?.days ?? 0,
-      moves: queue.moves.length,
-      refunds: queue.refunds.length + queue.donations.length,
-      mismatches: queue.mismatches.length + queue.unknown.length,
-      mcp: mcpWaiting,
-    },
+    queue,
     money: {
       due: sum((row) => row.status !== "paid"),
       failed: sum((row) => row.status === "open" && row.failed),

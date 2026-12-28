@@ -16,7 +16,7 @@ export function Reveal({
 }) {
   return (
     <Collapsible.Root defaultOpen={defaultOpen}>
-      <Collapsible.Trigger className="group flex w-full items-center gap-3 rounded-lg px-4 py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-kumo-focus">
+      <Collapsible.Trigger className="group flex w-full items-center gap-3 rounded-lg px-3 py-3 sm:px-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-kumo-focus">
         <span className="flex min-w-0 flex-1 items-center gap-2">
           <span className="truncate">{label}</span>
           <CaretRightIcon

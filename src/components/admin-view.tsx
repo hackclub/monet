@@ -1,11 +1,13 @@
 "use client";
-import { Banner, Button, Input, Meter } from "@cloudflare/kumo";
-import { WarningIcon } from "@phosphor-icons/react";
+import { Banner, Button, Input } from "@cloudflare/kumo";
+import { CaretRightIcon, WarningIcon } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useState } from "react";
 
+import { Anchor, type AnchorKind } from "~/components/anchor";
 import { ActionDialog, type DialogControl } from "~/components/action-dialog";
-import { Flag, Heading, Page, PageHeader, Rows, RowText } from "~/components/page";
+import { Card, Flag, Heading, Page, PageHeader, Rows, RowText } from "~/components/page";
+import { SeatMap } from "~/components/seat-map";
 import { useChange } from "~/components/use-change";
 import { copy } from "~/lib/copy";
 import { formatCents, parseDollars } from "~/lib/format";
@@ -18,21 +20,29 @@ const FEW_SEATS = 10;
 export function AdminView({ data }: { data: AdminData }) {
   const { seats, queue, money, teams } = data;
   const free = Math.max(0, seats.limit - seats.taken);
-  const work = [
+  const work: { kind: AnchorKind; name: string; n: number; href: string; detail: string }[] = [
     {
+      kind: "seat",
       name: text.tasks,
       n: queue.tasks,
       href: "/admin/queue",
       detail: queue.tasks > 0 ? text.oldest(queue.oldestDays) : "",
     },
-    { name: text.mismatches, n: queue.mismatches, href: "/admin/queue", detail: "" },
-    { name: text.moves, n: queue.moves, href: "/admin/queue", detail: "" },
-    { name: text.refunds, n: queue.refunds, href: "/admin/queue", detail: "" },
-    { name: text.mcp, n: queue.mcp, href: "/admin/mcp-requests", detail: "" },
-  ].filter(({ n }) => n > 0);
+    {
+      kind: "mismatch",
+      name: text.mismatches,
+      n: queue.mismatches,
+      href: "/admin/queue",
+      detail: "",
+    },
+    { kind: "transfer", name: text.moves, n: queue.moves, href: "/admin/queue", detail: "" },
+    { kind: "refund", name: text.refunds, n: queue.refunds, href: "/admin/queue", detail: "" },
+    { kind: "mcp", name: text.mcp, n: queue.mcp, href: "/admin/mcp-requests", detail: "" },
+  ];
+  const waiting = work.filter(({ n }) => n > 0);
   return (
     <Page>
-      <PageHeader title={text.title(free)} detail={text.covers(seats.taken, seats.limit)} />
+      <PageHeader title={text.title(free)} detail={text.detail(data.renewsOn)} />
       {free <= FEW_SEATS && (
         <Banner
           variant="alert"
@@ -41,26 +51,17 @@ export function AdminView({ data }: { data: AdminData }) {
           description={text.lowDetail}
         />
       )}
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-12">
-        <section className="grid gap-3">
-          <Meter
-            label={text.meter}
-            value={seats.taken}
-            max={seats.limit}
-            customValue={text.of(seats.taken, seats.limit)}
-          />
-          <p className="text-kumo-subtle">
-            {text.split(seats.standard, seats.premium, seats.waiting)}
-          </p>
-        </section>
-        <section className="grid grid-cols-[minmax(0,1fr)] gap-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-8">
+        <SeatMap seats={seats} few={free <= FEW_SEATS} />
+        <section className="grid grid-cols-[minmax(0,1fr)] gap-3">
           <Heading>{text.work}</Heading>
-          {work.length === 0 ? (
-            <p className="text-kumo-subtle">{text.clear}</p>
+          {waiting.length === 0 ? (
+            <Card className="px-4 py-5 text-kumo-subtle sm:px-6">{text.clear}</Card>
           ) : (
-            <Rows items={work} itemKey={(item) => item.name}>
+            <Rows items={waiting} itemKey={(item) => item.name}>
               {(item) => (
                 <>
+                  <Anchor kind={item.kind} />
                   <RowText
                     title={
                       // The link covers the whole row.
@@ -72,17 +73,18 @@ export function AdminView({ data }: { data: AdminData }) {
                     {item.detail}
                   </RowText>
                   <span className="font-medium tabular-nums">{item.n}</span>
+                  <CaretRightIcon aria-hidden size={12} className="shrink-0 text-kumo-subtle" />
                 </>
               )}
             </Rows>
           )}
         </section>
-        <section className="grid gap-2">
+        <section className="grid gap-3">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <Heading>{text.money(data.renewsOn)}</Heading>
             <EnterInvoice cents={money.invoice} />
           </div>
-          <dl className="divide-y divide-kumo-line">
+          <Card render={<dl />} className="divide-y divide-kumo-line px-4 py-2 sm:px-6">
             <Amount name={text.collected}>{formatCents(money.collected)}</Amount>
             <Amount name={text.due}>{formatCents(money.due)}</Amount>
             <Amount name={text.failed}>{formatCents(money.failed)}</Amount>
@@ -92,7 +94,7 @@ export function AdminView({ data }: { data: AdminData }) {
             {money.invoice !== null && (
               <Amount name={text.gap}>{formatCents(money.collected - money.invoice)}</Amount>
             )}
-          </dl>
+          </Card>
         </section>
         <Rows title={text.teams} items={teams} itemKey={(team) => team.id} empty={text.noTeams}>
           {(team) => (
@@ -101,7 +103,7 @@ export function AdminView({ data }: { data: AdminData }) {
                 <span>{text.team(team.sponsor, team.members)}</span>
                 {team.unpaid > 0 && <Flag>{text.unpaid(team.unpaid)}</Flag>}
               </RowText>
-              <span className="text-kumo-subtle tabular-nums">{formatCents(team.cents)}</span>
+              <span className="font-medium tabular-nums">{formatCents(team.cents)}</span>
             </>
           )}
         </Rows>
@@ -157,7 +159,7 @@ function InvoiceDialog({ cents, ...control }: DialogControl & { cents: number | 
 
 const Amount = ({ name, children }: { name: string; children: React.ReactNode }) => (
   <div className="flex justify-between gap-4 py-3">
-    <dt>{name}</dt>
-    <dd className="text-kumo-subtle tabular-nums">{children}</dd>
+    <dt className="text-kumo-subtle">{name}</dt>
+    <dd className="font-medium tabular-nums">{children}</dd>
   </div>
 );

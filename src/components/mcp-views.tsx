@@ -1,10 +1,12 @@
 "use client";
-import { Button, Input, InputArea, LayerCard, Select } from "@cloudflare/kumo";
+import { Button, Input, InputArea, Select } from "@cloudflare/kumo";
 import { PlusIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 
+import { Anchor } from "~/components/anchor";
 import { ActionDialog, type DialogControl } from "~/components/action-dialog";
 import {
+  Card,
   Flag,
   Heading,
   Nothing,
@@ -28,6 +30,7 @@ export function McpServersView({ data, address }: { data: McpServersData; addres
     <Page>
       <PageHeader
         title={copy.pages.mcpServers.title}
+        detail={copy.pages.mcpServers.detail}
         action={
           <Button
             variant="primary"
@@ -44,12 +47,13 @@ export function McpServersView({ data, address }: { data: McpServersData; addres
         onClose={() => setState((old) => ({ ...old, open: false }))}
       />
       <PageTabs
+        title={text.section}
         tabs={[
           {
             value: "servers",
             label: text.tabs.servers,
             content: (
-              <div className="grid gap-10">
+              <div className="grid gap-8">
                 <Rows items={data.servers} itemKey={(s) => s.id} empty={text.noServers}>
                   {(server) => (
                     <RowText title={server.name}>
@@ -144,16 +148,24 @@ export function McpRequestsView({ data }: { data: McpRequestsData }) {
       />
       {nothing && <Nothing {...text.noRequests} />}
       {data.waiting.length > 0 && (
-        <section className="grid gap-4">
+        <section className="grid grid-cols-[minmax(0,1fr)] gap-3">
           <Heading>{text.waiting}</Heading>
           {data.waiting.map((request) => (
-            <LayerCard key={request.id} className="grid gap-5 rounded-2xl p-6 shadow-none">
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div className="min-w-0">
-                  <h3 className="font-medium">{request.name}</h3>
-                  <p className="text-kumo-subtle">{text.by(request.requester, request.asked)}</p>
-                  {request.duplicateOf && <Flag>{text.duplicate(request.duplicateOf)}</Flag>}
-                </div>
+            <Card key={request.id} className="grid grid-cols-[minmax(0,1fr)] gap-4 p-4 sm:p-6">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <Anchor kind="mcp" />
+                <h3 className="min-w-0 flex-1 truncate text-lg font-semibold">{request.name}</h3>
+                {request.duplicateOf && <Flag>{text.duplicate(request.duplicateOf)}</Flag>}
+              </div>
+              <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-[10rem_minmax(0,1fr)]">
+                <Fact name={text.form.url}>{request.url}</Fact>
+                <Fact name={text.form.owner}>{request.owner}</Fact>
+                <Fact name={text.form.auth}>{text.form.auths[request.auth]}</Fact>
+                {request.repoUrl && <Fact name={text.form.repo}>{request.repoUrl}</Fact>}
+                <Fact name={text.form.data}>{request.dataAccess}</Fact>
+              </dl>
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-kumo-line pt-4">
+                <p className="text-kumo-subtle">{text.by(request.requester, request.asked)}</p>
                 <div className="flex gap-2">
                   <Button
                     size="sm"
@@ -174,14 +186,7 @@ export function McpRequestsView({ data }: { data: McpRequestsData }) {
                   )}
                 </div>
               </div>
-              <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-[10rem_minmax(0,1fr)]">
-                <Fact name={text.form.url}>{request.url}</Fact>
-                <Fact name={text.form.owner}>{request.owner}</Fact>
-                <Fact name={text.form.auth}>{text.form.auths[request.auth]}</Fact>
-                {request.repoUrl && <Fact name={text.form.repo}>{request.repoUrl}</Fact>}
-                <Fact name={text.form.data}>{request.dataAccess}</Fact>
-              </dl>
-            </LayerCard>
+            </Card>
           ))}
         </section>
       )}

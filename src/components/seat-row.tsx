@@ -1,7 +1,7 @@
 import { Flag } from "~/components/page";
 import { copy } from "~/lib/copy";
 import { formatCents } from "~/lib/format";
-import type { SeatView } from "~/server/views/seats";
+import type { BillView, SeatView } from "~/server/views/seats";
 
 /** People who had a seat before Monet. Nobody has said what they use it for. */
 export const needsPurpose = (seat: SeatView) =>
@@ -33,16 +33,22 @@ export function SeatDetail({ seat, renewsOn }: { seat: SeatView; renewsOn: strin
   );
 }
 
+/** Whether a bill is paid, or what is in the way. */
+export const BillStatus = ({ bill }: { bill: Pick<BillView, "status" | "hold"> }) => (
+  <Flag tone={bill.status === "paid" ? "success" : "warning"}>
+    {bill.hold ? copy.hold[bill.hold] : copy.billStatus[bill.status]}
+  </Flag>
+);
+
 /** What is still owed for the next renewal, or why nothing is. */
 export function SeatPayment({ seat }: { seat: SeatView }) {
   if (!seat.renews) return null;
+  if (seat.payment === "paid") return <Flag tone="success">{copy.billStatus.paid}</Flag>;
   return (
-    <span className="shrink-0 text-kumo-subtle tabular-nums">
-      {seat.payment === "review"
-        ? copy.billStatus.charging
-        : seat.payment === "paid"
-          ? copy.billStatus.paid
-          : formatCents(seat.owedCents)}
+    <span
+      className={`shrink-0 tabular-nums ${seat.payment === "due" ? "font-medium" : "text-kumo-subtle"}`}
+    >
+      {seat.payment === "review" ? copy.billStatus.charging : formatCents(seat.owedCents)}
     </span>
   );
 }

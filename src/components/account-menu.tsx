@@ -31,9 +31,9 @@ export function AccountMenu({ name, role }: { name: string; role: Role }) {
           <button
             type="button"
             aria-label={copy.account(name, copy.role[role])}
-            className="flex w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-lg p-1 text-left outline-none group-data-[state=collapsed]/sidebar:w-auto hover:bg-(--sidebar-active-bg) focus-visible:ring-2 focus-visible:ring-kumo-focus data-popup-open:bg-(--sidebar-active-bg)"
+            className="flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-lg p-2 text-left outline-none group-data-[state=collapsed]/sidebar:w-auto group-data-[state=collapsed]/sidebar:p-1 hover:bg-(--sidebar-active-bg) focus-visible:ring-2 focus-visible:ring-kumo-focus data-popup-open:bg-(--sidebar-active-bg)"
           >
-            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-kumo-contrast text-xs font-medium text-kumo-inverse uppercase">
+            <span className="grid size-6 shrink-0 place-items-center rounded-full bg-kumo-contrast text-[11px] font-medium text-kumo-inverse uppercase">
               {initials(name)}
             </span>
             <span className="grid min-w-0 flex-1 group-data-[state=collapsed]/sidebar:hidden">
@@ -42,7 +42,7 @@ export function AccountMenu({ name, role }: { name: string; role: Role }) {
             </span>
             <CaretUpDownIcon
               aria-hidden
-              className="mr-1 shrink-0 text-kumo-subtle group-data-[state=collapsed]/sidebar:hidden"
+              className="shrink-0 text-kumo-subtle group-data-[state=collapsed]/sidebar:hidden"
             />
           </button>
         }

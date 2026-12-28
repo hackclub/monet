@@ -9,6 +9,7 @@ export const pagesRouter = createTRPCRouter({
   mcpServers: signedInProcedure.query(({ ctx }) => pages.mcpServersPage(ctx)),
   activity: signedInProcedure.query(({ ctx }) => pages.activityPage(ctx)),
   admin: procedureFor("workQueue").query(({ ctx }) => pages.adminPage(ctx)),
+  waiting: procedureFor("workQueue").query(({ ctx }) => pages.waitingCounts(ctx)),
   queue: procedureFor("workQueue").query(({ ctx }) => pages.queuePage(ctx)),
   members: procedureFor("workQueue").query(({ ctx }) => pages.membersPage(ctx)),
   mcpRequests: procedureFor("workQueue").query(({ ctx }) => pages.mcpRequestsPage(ctx)),

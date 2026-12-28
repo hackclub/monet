@@ -6,26 +6,23 @@ import { useId, useState } from "react";
 export function GlideList<T>({
   items,
   itemKey,
-  bleed = false,
   children,
 }: {
   items: readonly T[];
   itemKey: (item: T) => string;
-  /** Lets the highlight reach past the column, so the text lines up with what is above it. */
-  bleed?: boolean;
   children: (item: T) => React.ReactNode;
 }) {
   const id = useId();
   const [hovered, setHovered] = useState<string | null>(null);
   return (
     <LayoutGroup id={id}>
-      <ul className={bleed ? "-mx-4" : undefined} onPointerLeave={() => setHovered(null)}>
+      <ul onPointerLeave={() => setHovered(null)}>
         {items.map((item) => {
           const key = itemKey(item);
           return (
             <li
               key={key}
-              className="group/row relative isolate flex min-h-16 items-center gap-4 px-4 py-3 before:absolute before:inset-x-4 before:top-0 before:h-px before:bg-kumo-line first:before:hidden"
+              className="group/row relative isolate flex min-h-16 items-center gap-3 px-3 py-3 before:absolute before:inset-x-3 sm:gap-4 sm:px-4 sm:before:inset-x-4 before:top-0 before:h-px before:bg-kumo-line first:before:hidden"
               onPointerEnter={(e) => e.pointerType === "mouse" && setHovered(key)}
             >
               <AnimatePresence>

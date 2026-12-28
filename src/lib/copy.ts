@@ -13,18 +13,27 @@ type Message = { code?: string; cents?: number; count?: number; name?: string };
 
 export const copy = {
   app: { name: "Monet", description: "Claude seats and bills for Hack Club HQ teams" },
-  nav: { label: "Main", team: "Your team", organization: "Hack Club", admin: "Admin" },
+  nav: {
+    label: "Main",
+    team: "Your team",
+    organization: "Hack Club",
+    admin: "Admin",
+    waiting: (n: number) => `${n} waiting`,
+  },
   pages: {
     overview: { title: "Overview" },
     team: { title: "Team" },
-    billing: { title: "Billing" },
-    mcpServers: { title: "MCP servers" },
-    activity: { title: "Activity" },
+    billing: { title: "Billing", detail: "Your bills, and what pays for them." },
+    mcpServers: {
+      title: "MCP servers",
+      detail: "Servers anyone at Hack Club HQ can use in Claude.",
+    },
+    activity: { title: "Activity", detail: "Changes and messages, newest first." },
     adminOverview: { title: "Admin overview" },
     queue: { title: "Queue" },
-    members: { title: "Members" },
+    members: { title: "Members", detail: "Everyone with a seat, and who pays for it." },
     mcpRequests: { title: "MCP requests" },
-  } satisfies Record<PageName, { title: string }>,
+  } satisfies Record<PageName, { title: string; detail?: string }>,
   team: { defaultName: (name: string) => `${name}'s team` },
   errors: {
     noFreeSeats: "All 150 seats are taken. Remove someone, or wait for an admin to free a seat.",
@@ -267,6 +276,7 @@ export const copy = {
     done: "Removed. An admin takes the seat away in Claude",
   },
   teamPage: {
+    section: "People",
     tabs: { members: "Members", transfers: "Transfers" },
     summary: (n: number, cents: number) => `${seats(n)}, ${formatCents(cents)} a month`,
     requests: "Waiting for you",
@@ -284,8 +294,9 @@ export const copy = {
     waitingOn: (team: string) => `Waiting for ${team}`,
   },
   billingPage: {
+    section: "Payments",
     tabs: { bills: "Bills", sources: "Funding sources" },
-    sent: (code: string, day: string) => `${code}, sent ${formatDay(day)}`,
+    sent: (day: string) => `Sent ${formatDay(day)}`,
     noBills: { title: "No bills", description: "Bills you pay for show here." },
     noSources: {
       none: {
@@ -389,6 +400,7 @@ export const copy = {
     },
   },
   mcpPage: {
+    section: "Connections",
     tabs: { servers: "Servers", connect: "Connect this app" },
     request: "Request server",
     keptBy: (owner: string) => `Looked after by ${owner}`,
@@ -620,6 +632,7 @@ export const copy = {
     message: (to: string, about: string) => `Slack message to ${to}: ${about}`,
   },
   queuePage: {
+    section: "To do",
     tabs: {
       seats: "Seat changes",
       mismatches: "Mismatches",
@@ -663,6 +676,7 @@ export const copy = {
     refused: "HCB turned it down",
     donations: {
       title: "Donations that fit no bill",
+      name: "Donation without a bill",
       detail: (day: string) => `Came in on ${formatDay(day)}. Refund it in HCB, or ask who sent it`,
       close: "Dealt with",
       closed: "Taken off the list",
@@ -745,13 +759,18 @@ export const copy = {
   },
   adminPage: {
     title: (free: number) => (free === 1 ? "1 seat is free." : `${free} seats are free.`),
-    covers: (taken: number, limit: number) => `${taken} of ${limit} are used or promised.`,
+    detail: (day: string) => `Claude renews on ${formatLongDay(day)}.`,
     low: "Few seats are left",
     lowDetail: "Cut unused seats, or new people cannot be added.",
-    split: (standard: number, premium: number, waiting: number) =>
-      `${standard} Standard, ${premium} Premium, ${waiting} on the way in or out`,
-    meter: "Seats",
-    of: (taken: number, limit: number) => `${taken} of ${limit}`,
+    seats: "Seats",
+    freeShare: (free: number, limit: number) => `${Math.round((free / limit) * 100)}% free`,
+    used: (limit: number) => `of ${limit} used or promised`,
+    kinds: {
+      standard: "Standard",
+      premium: "Premium",
+      waiting: "On the way in or out",
+      free: "Free",
+    },
     work: "Waiting for an admin",
     tasks: "Seat changes",
     oldest: (days: number) =>

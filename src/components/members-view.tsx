@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { AddMember } from "~/components/add-member";
 import { MemberName } from "~/components/member-profile";
-import { Nothing, Page, PageHeader } from "~/components/page";
+import { Card, Nothing, Page, PageHeader } from "~/components/page";
 import { SeatMenu } from "~/components/seat-menu";
 import { SeatDetail, SeatPayment } from "~/components/seat-row";
 import { copy } from "~/lib/copy";
@@ -25,6 +25,7 @@ export function MembersView({ data }: { data: MembersData }) {
     <Page wide>
       <PageHeader
         title={copy.pages.members.title}
+        detail={copy.pages.members.detail}
         action={
           options.teams.length > 0 && <AddMember prices={options.prices} teams={options.teams} />
         }
@@ -44,9 +45,9 @@ export function MembersView({ data }: { data: MembersData }) {
           {shown.length === 0 ? (
             <Nothing {...text.noMatch} />
           ) : (
-            <div className="-mx-4 overflow-x-auto border-b border-kumo-line sm:mx-0">
+            <Card className="overflow-x-auto [&_:is(td,th):first-child]:pl-4 [&_:is(td,th):last-child]:pr-4 sm:[&_:is(td,th):first-child]:pl-6">
               <Table>
-                <Table.Header className="[&_th]:bg-transparent [&_th]:text-sm [&_th]:font-normal [&_th]:text-kumo-subtle">
+                <Table.Header className="[&_th]:bg-kumo-canvas [&_th]:text-sm [&_th]:font-medium [&_th]:text-kumo-subtle">
                   <Table.Row>
                     <Table.Head>{text.columns.member}</Table.Head>
                     <Table.Head>{text.columns.team}</Table.Head>
@@ -64,7 +65,7 @@ export function MembersView({ data }: { data: MembersData }) {
                       className="group/row relative border-b border-kumo-line last:border-0 even:bg-transparent hover:bg-kumo-tint"
                     >
                       <Table.Cell>
-                        <p className="whitespace-nowrap">
+                        <p className="font-medium whitespace-nowrap">
                           <MemberName seat={seat} />
                         </p>
                         <p className="text-kumo-subtle">{seat.email}</p>
@@ -79,7 +80,9 @@ export function MembersView({ data }: { data: MembersData }) {
                       </Table.Cell>
                       <Table.Cell className="min-w-48">{seat.purpose}</Table.Cell>
                       <Table.Cell className="whitespace-nowrap">
-                        <SeatDetail seat={seat} renewsOn={options.prices.renewsOn} />
+                        <div className="grid justify-items-start gap-1 *:whitespace-nowrap">
+                          <SeatDetail seat={seat} renewsOn={options.prices.renewsOn} />
+                        </div>
                       </Table.Cell>
                       <Table.Cell className="whitespace-nowrap">{seat.payer.name}</Table.Cell>
                       <Table.Cell className="text-right whitespace-nowrap">
@@ -92,7 +95,7 @@ export function MembersView({ data }: { data: MembersData }) {
                   ))}
                 </Table.Body>
               </Table>
-            </div>
+            </Card>
           )}
         </div>
       )}

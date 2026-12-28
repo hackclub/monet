@@ -1,6 +1,7 @@
 "use client";
 import { Button } from "@cloudflare/kumo";
 
+import { Anchor, type AnchorKind } from "~/components/anchor";
 import { ImportList } from "~/components/import-list";
 import { Mismatches } from "~/components/mismatches";
 import { Flag, Page, PageHeader, PageTabs, Rows, RowText } from "~/components/page";
@@ -13,6 +14,13 @@ import { api } from "~/trpc/react";
 
 const text = copy.queuePage;
 const seatName = (seat: "standard" | "premium" | null) => seat && copy.seat[seat];
+
+const TASKS: Record<string, AnchorKind> = {
+  invite: "new_seat",
+  change_seat: "upgrade",
+  suspend: "leaving",
+  remove: "leaving",
+};
 
 export function QueueView({ data }: { data: QueueData }) {
   const change = useChange();
@@ -30,16 +38,18 @@ export function QueueView({ data }: { data: QueueData }) {
         action={<ImportList />}
       />
       <PageTabs
+        title={text.section}
         tabs={[
           {
             value: "seats",
             label: text.tabs.seats,
             count: data.tasks.length,
             content: (
-              <div className="grid gap-10">
+              <div className="grid gap-8">
                 <Rows items={data.tasks} itemKey={(task) => task.id} empty={text.none}>
                   {(task) => (
                     <>
+                      <Anchor kind={TASKS[task.action] ?? "seat"} />
                       <RowText title={task.name}>
                         <span>
                           {text.task[task.action]!(seatName(task.to), seatName(task.from))}
@@ -48,7 +58,7 @@ export function QueueView({ data }: { data: QueueData }) {
                         {task.reopened && <Flag tone="danger">{text.reopened}</Flag>}
                         {task.purpose && <span className="basis-full">{task.purpose}</span>}
                       </RowText>
-                      <span className="shrink-0 text-kumo-subtle">
+                      <span className="shrink-0 text-kumo-subtle tabular-nums">
                         {task.days > 1 ? <Flag>{text.age(task.days)}</Flag> : text.age(task.days)}
                       </span>
                       <Button
@@ -65,12 +75,14 @@ export function QueueView({ data }: { data: QueueData }) {
                 <Rows title={text.notPaid} items={data.unpaid} itemKey={(bill) => bill.id}>
                   {(bill) => (
                     <>
+                      <Anchor kind={bill.kind} />
                       <RowText title={bill.name}>
                         <span>
                           {copy.billKind[bill.kind]}, {copy.seat[bill.seat]}
                         </span>
                         <span>
-                          {bill.code}, {formatCents(bill.cents)}
+                          {bill.code},{" "}
+                          <span className="tabular-nums">{formatCents(bill.cents)}</span>
                         </span>
                       </RowText>
                       <Button
@@ -104,7 +116,7 @@ export function QueueView({ data }: { data: QueueData }) {
             label: text.tabs.refunds,
             count: data.refunds.length + data.donations.length,
             content: (
-              <div className="grid gap-10">
+              <div className="grid gap-8">
                 <Rows
                   items={data.refunds}
                   itemKey={(r) => r.id}
@@ -112,14 +124,13 @@ export function QueueView({ data }: { data: QueueData }) {
                 >
                   {(refund) => (
                     <>
+                      <Anchor kind="refund" />
                       <RowText title={text.refund(refund.to, refund.code)}>
                         <span>{text.reasons[refund.reason]}</span>
                         {refund.byHand && <span>{text.byHand}</span>}
                         {refund.refused && <Flag tone="danger">{text.refused}</Flag>}
                       </RowText>
-                      <span className="text-kumo-subtle tabular-nums">
-                        {formatCents(refund.cents)}
-                      </span>
+                      <span className="font-medium tabular-nums">{formatCents(refund.cents)}</span>
                       {refund.mine ? (
                         <span className="text-kumo-subtle">{text.yours}</span>
                       ) : (
@@ -138,8 +149,12 @@ export function QueueView({ data }: { data: QueueData }) {
                 <Rows title={text.donations.title} items={data.donations} itemKey={(d) => d.id}>
                   {(donation) => (
                     <>
-                      <RowText title={donation.code}>{text.donations.detail(donation.on)}</RowText>
-                      <span className="text-kumo-subtle tabular-nums">
+                      <Anchor kind="refund" />
+                      <RowText title={text.donations.name}>
+                        <span>{text.donations.detail(donation.on)}</span>
+                        <span>{donation.code}</span>
+                      </RowText>
+                      <span className="font-medium tabular-nums">
                         {formatCents(donation.cents)}
                       </span>
                       <Button

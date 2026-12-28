@@ -1,7 +1,7 @@
 "use client";
-import { Button, ClipboardText, LayerCard } from "@cloudflare/kumo";
+import { Button, ClipboardText } from "@cloudflare/kumo";
 
-import { Heading, Rows, RowText } from "~/components/page";
+import { Card, Heading, Rows, RowText } from "~/components/page";
 import { useChange } from "~/components/use-change";
 import { copy } from "~/lib/copy";
 import type { Connection } from "~/server/mcp/grants";
@@ -13,15 +13,15 @@ export function ConnectApp({ address, apps }: { address: string; apps: Connectio
   const change = useChange();
   const disconnect = api.apps.disconnect.useMutation(change(text.disconnected));
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-10">
-      <LayerCard className="grid grid-cols-[minmax(0,1fr)] gap-6 rounded-2xl p-6 shadow-none">
-        <div className="grid gap-1.5">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-8">
+      <Card className="grid grid-cols-[minmax(0,1fr)] gap-6 p-4 sm:p-6">
+        <div className="grid gap-1">
           <Heading>{text.title}</Heading>
           <p className="text-kumo-subtle">{text.description}</p>
         </div>
         <Copyable label={text.address} value={address} note={text.where} />
         <Copyable label={text.command} value={`claude mcp add --transport http monet ${address}`} />
-      </LayerCard>
+      </Card>
       <Rows title={text.apps} items={apps} itemKey={(app) => app.clientId}>
         {(app) => (
           <>

@@ -108,3 +108,17 @@ On 28 December 2026 Barnav said the loading animations between pages looked AI-m
 - **One slide.** The whole page slides up 24px in 280ms, once. Nothing inside it moves on its own, and switching tabs does not animate.
 - **Skeletons in the page's real shape.** [Skullet](https://skullet.lochie.me/) measures them from the page itself, drawn with the sample data in `src/lib/samples.ts`. They wait 150ms, so fast pages do not flash one.
 - **Skeletons pulse slowly.** This is the one thing that loops, and only while something is loading.
+
+## Clearer structure
+
+On 28 December 2026 the interface was checked against the `unslop-ui` skill. The colors, serif titles, near-black buttons and single column from [Closer to Claude](#closer-to-claude) stay. Barnav agreed to these parts, which replace what is written above:
+
+- **Four surfaces.** Sidebar, page, white cards, and trays sunk into them, each a visible step apart. In dark mode the page is darkest and cards are lightest.
+- **Rows sit in cards.** This replaces "Rules instead of boxes". Thin lines still separate rows inside a card.
+- **Breadcrumbs above the page.** This replaces "No top bar". They say where the page is. The title says what it is. Switching between parts of a page sits beside the name of those parts.
+- **The sidebar folds by group.** Admin pages hang under Admin overview, with a quiet count of what is waiting.
+- **Color says what kind of thing it is.** This widens "One color, used for one thing". The kinds are listed in `src/components/anchor.tsx`. They are only for lists that mix kinds and for the HCB organization that pays, never for a list of people.
+- **Statuses are pills.** A seat shows one only when something is not normal. A bill always shows one, and "Paid" is green.
+- **Seats are drawn, one square each.** The admin overview shows all of them, so what is left can be seen.
+
+Spacing is 4, 8, 12, 16, 24, 32, 48 or 64px. Kumo's own buttons, tabs and inputs use 6 and 10px inside, and are left alone. Figures in columns use `tabular-nums`. It is not set for the whole page, because Inter then widens the hyphen in bill codes and web addresses.
