@@ -3,6 +3,7 @@ import { Input, Table } from "@cloudflare/kumo";
 import { useState } from "react";
 
 import { AddMember } from "~/components/add-member";
+import { MemberName } from "~/components/member-profile";
 import { Nothing, Page, PageHeader } from "~/components/page";
 import { SeatMenu } from "~/components/seat-menu";
 import { SeatDetail, SeatPayment } from "~/components/seat-row";
@@ -60,10 +61,12 @@ export function MembersView({ data }: { data: MembersData }) {
                   {shown.map((seat) => (
                     <Table.Row
                       key={seat.id}
-                      className="group/row border-b border-kumo-line last:border-0 even:bg-transparent hover:bg-kumo-tint"
+                      className="group/row relative border-b border-kumo-line last:border-0 even:bg-transparent hover:bg-kumo-tint"
                     >
                       <Table.Cell>
-                        <p className="whitespace-nowrap">{seat.name}</p>
+                        <p className="whitespace-nowrap">
+                          <MemberName seat={seat} />
+                        </p>
                         <p className="text-kumo-subtle">{seat.email}</p>
                       </Table.Cell>
                       <Table.Cell className="whitespace-nowrap">

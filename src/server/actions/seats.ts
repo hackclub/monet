@@ -273,6 +273,29 @@ export async function savePurpose(scope: Scope, { account, membership }: Found, 
   return { purpose };
 }
 
+/** Someone who has signed in is named by Hack Club Auth, so only names a sponsor typed can change. */
+export function renameMember(ctx: ActionContext, input: { accountId: string; name: string }) {
+  return inTransaction(ctx, async (scope) => {
+    const { account, target } = await lockAccount(scope, input.accountId);
+    authorize(ctx.viewer, "manageMember", target);
+    const name = input.name.trim() || refuse("noName");
+    const [person] = await scope.tx
+      .select()
+      .from(people)
+      .where(eq(people.id, account.personId))
+      .for("update");
+    if (person!.hcaId) return refuse("ownName");
+    await scope.tx.update(people).set({ name }).where(eq(people.id, account.personId));
+    await audit(scope, {
+      action: "member.rename",
+      target: account.id,
+      before: { name: person!.name },
+      after: { name },
+    });
+    return { name };
+  });
+}
+
 export function addMember(ctx: ActionContext, input: AddMember) {
   return inTransaction(ctx, async (scope) => {
     const { tx, viewer } = scope;

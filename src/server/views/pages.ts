@@ -5,9 +5,11 @@ import { alias } from "drizzle-orm/pg-core";
 import { cycleOn } from "~/lib/billing/calendar";
 import { covers, donationLink } from "~/lib/billing/plans";
 import { dayInNewYork, daysBetween } from "~/lib/format";
+import { decide } from "~/lib/permissions";
 import { atLeast } from "~/lib/roles";
 import { copy } from "~/lib/copy";
 import { SEAT_LIMIT } from "~/lib/seats";
+import { refuse } from "~/server/actions/core";
 import { paidByTransfer } from "~/server/actions/money";
 import { usableSources } from "~/server/actions/payments";
 import { readPlans } from "~/server/actions/plans";
@@ -33,6 +35,7 @@ import {
   teamMoves,
   teams,
 } from "~/server/db/schema";
+import { authorize } from "~/server/api/trpc";
 import { getHcb } from "~/server/hcb";
 import { readConnections } from "~/server/mcp/grants";
 import type { Notice } from "~/server/slack";
@@ -457,6 +460,42 @@ export async function membersPage(ctx: ViewContext) {
   return { seats, options, me: ctx.viewer.personId };
 }
 export type MembersData = Awaited<ReturnType<typeof membersPage>>;
+
+/** One person's seat, and what the viewer may change about it. */
+export async function memberProfile(ctx: ViewContext, accountId: string) {
+  const { role, personId: me } = ctx.viewer;
+  const [seat] = await seatViews(ctx, eq(claudeAccounts.id, accountId));
+  if (!seat) return refuse("noSuchMember", "NOT_FOUND");
+  const target = {
+    own: seat.personId === me,
+    selfPaying: seat.payer.id === seat.personId,
+    sponsored: seat.team.sponsorId === me,
+  };
+  authorize(ctx.viewer, "viewSeat", target);
+  const operator = atLeast(role, "operator");
+  const manage = decide(role, "manageMember", target) === "allow";
+  const [options, recentBills] = await Promise.all([
+    manage
+      ? choices(ctx, operator ? undefined : me)
+      : priceView(ctx).then((prices) => ({ prices, teams: [], sources: [] })),
+    // Bills are between the payer and whoever runs the team.
+    billViews(
+      ctx,
+      and(eq(bills.accountId, accountId), manage ? undefined : eq(bills.payerId, me)),
+      RECENT,
+    ),
+  ]);
+  return {
+    seat,
+    options,
+    bills: recentBills,
+    me,
+    operator,
+    manage,
+    /** Undefined when they may not change the seat. */
+    changeSeat: manage ? ("allow" as const) : decide(role, "changeOwnSeat", target),
+  };
+}
 
 export async function adminPage(ctx: ViewContext) {
   const { db, today } = ctx;

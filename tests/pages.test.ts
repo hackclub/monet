@@ -208,7 +208,7 @@ test("activity shows people only what is theirs, and a sponsor only while someon
 });
 
 test("every logged action and every message has words on the activity page", () => {
-  const code = ["src/server/actions", "src/server/hcb"]
+  const code = ["src/server/actions", "src/server/airtable", "src/server/hcb"]
     .flatMap((folder) => readdirSync(folder).map((file) => `${folder}/${file}`))
     .concat("src/server/jobs.ts")
     .map((file) => readFileSync(file, "utf8"))
@@ -224,4 +224,46 @@ test("every logged action and every message has words on the activity page", () 
     .add("mcp_approved")
     .add("mcp_declined");
   expect(Object.keys(copy.activityPage.messages).toSorted()).toEqual([...notices].toSorted());
+});
+
+test("a profile shows bills and changes only to whoever may see them", async () => {
+  const { seats } = await robin().pages.team();
+  const theirs = seats.find((seat) => seat.personId !== ids["Robin Vale"])!;
+  const accountId = theirs.id;
+  const own = await robin().members.profile({ accountId });
+  expect(own).toMatchObject({ manage: true, changeSeat: "allow", operator: false });
+  expect(own.options.sources.every((source) => source.personId === ids["Robin Vale"])).toBe(true);
+  for (const other of [sage(), as("Newcomer")])
+    await expect(other.members.profile({ accountId })).rejects.toMatchObject({ code: "FORBIDDEN" });
+  expect(await marlow().members.profile({ accountId })).toMatchObject({ operator: true });
+
+  const paidFor = seats.find(
+    (seat) => seat.personId !== seat.team.sponsorId && seat.payer.id === seat.team.sponsorId,
+  )!;
+  const mine = await as(paidFor.name).members.profile({ accountId: paidFor.id });
+  expect(mine).toMatchObject({ manage: false, changeSeat: "ask", bills: [] });
+  expect(mine.options).toMatchObject({ teams: [], sources: [] });
+  expect(mine.seat.source).toBeFalsy();
+  await expect(robin().members.profile({ accountId: crypto.randomUUID() })).rejects.toMatchObject({
+    code: "NOT_FOUND",
+  });
+});
+
+test("a typed name can be corrected, but not one from Hack Club Auth", async () => {
+  const [seat] = (await robin().pages.team()).seats.filter(
+    (one) => one.personId !== ids["Robin Vale"],
+  );
+  const { id: accountId, personId, name } = seat!;
+  await db.update(people).set({ hcaId: null }).where(eq(people.id, personId));
+  await expect(robin().members.rename({ accountId, name: " " })).rejects.toThrow("Enter a name");
+  await expect(sage().members.rename({ accountId, name: "Nope" })).rejects.toMatchObject({
+    code: "FORBIDDEN",
+  });
+  expect(await robin().members.rename({ accountId, name: " Kit Lane " })).toEqual({
+    name: "Kit Lane",
+  });
+  await db.update(people).set({ hcaId: "ident!kit", name }).where(eq(people.id, personId));
+  await expect(robin().members.rename({ accountId, name: "Nope" })).rejects.toThrow(
+    "Hack Club account",
+  );
 });
