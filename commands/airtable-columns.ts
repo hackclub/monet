@@ -1,12 +1,14 @@
-// Adds the columns Monet's emails need to the Users table in Airtable. Safe to run again.
-import { AirtableTable } from "../src/server/email/airtable";
+// Adds the tables and columns Monet needs to its Airtable base. Safe to run again.
+import { getAirtable } from "../src/server/airtable/client";
+import { syncedTables } from "../src/server/airtable/sync";
+import { emailTables } from "../src/server/email/airtable";
 import { installOutboundGuard } from "../src/server/outbound";
 
-const { AIRTABLE_TOKEN, AIRTABLE_BASE_ID } = process.env;
-if (!AIRTABLE_TOKEN || !AIRTABLE_BASE_ID) {
+const airtable = getAirtable(process.env);
+if (!airtable) {
   console.error("AIRTABLE_TOKEN or AIRTABLE_BASE_ID is missing");
   process.exit(1);
 }
 installOutboundGuard();
-const added = await new AirtableTable(AIRTABLE_TOKEN, AIRTABLE_BASE_ID).addColumns();
-console.log(added.length > 0 ? `Added: ${added.join(", ")}` : "Every column is there already.");
+const added = await airtable.addMissing({ ...emailTables(false), ...syncedTables });
+console.log(added.length > 0 ? `Added: ${added.join(", ")}` : "Everything is there already.");

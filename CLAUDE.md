@@ -12,7 +12,7 @@ The current Slack bot keeps handling payments. This project must not read from, 
 - All outgoing web requests go through `src/server/outbound.ts`, which allows only localhost, auth.hackclub.com and api.airtable.com.
 - HCB and Slack are local fakes until cutover is approved.
 - Never use the Loops API: Hack Club forbids it. Email goes through columns in the Airtable base. They start with `Dry run - ` until cutover, because Email Tools picks up `Loops - `.
-- Only the live site writes to the Airtable base. Never put sample people in it.
+- Only the live site writes to the Airtable base. Never put sample people in it. Only team names and purposes come back from it: money, seats and roles are decided in Postgres.
 - Bill codes start with `CM-`, never `PAY-` or `REC-`.
 - Never commit a real member list, CSV or ledger. All sample people are invented.
 - Never automate claude.ai, and never sign in to HCB or Slack for this project. Orchard is only for deploying Monet, when Barnav asks for it. Never touch another project there.

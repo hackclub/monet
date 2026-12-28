@@ -491,9 +491,9 @@ export const auditLog = pgTable(
   "audit_log",
   {
     id: id(),
-    /** Empty when the daily job did it. */
+    /** Empty when the daily job did it, or someone did it in Airtable. */
     actorId: text("actor_id").references(() => people.id),
-    via: text("via", { enum: ["web", "mcp", "job"] }).notNull(),
+    via: text("via", { enum: ["web", "mcp", "job", "airtable"] }).notNull(),
     action: text("action").notNull(),
     target: text("target").notNull(),
     before: jsonb("before"),
@@ -502,6 +502,15 @@ export const auditLog = pgTable(
   },
   (t) => [index("audit_log_target_idx").on(t.target)],
 );
+
+/**
+ * What a team name or purpose was when Monet and Airtable last agreed, by team or seat. It shows
+ * which side changed since.
+ */
+export const airtableEdits = pgTable("airtable_edits", {
+  id: text("id").primaryKey(),
+  value: text("value").notNull(),
+});
 
 /** Everything Monet would send anywhere is written here first. */
 export const outbox = pgTable(
