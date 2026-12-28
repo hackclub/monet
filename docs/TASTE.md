@@ -122,3 +122,11 @@ On 28 December 2026 the interface was checked against the `unslop-ui` skill. The
 - **Seats are drawn, one square each.** The admin overview shows all of them, so what is left can be seen.
 
 Spacing is 4, 8, 12, 16, 24, 32, 48 or 64px. Kumo's own buttons, tabs and inputs use 6 and 10px inside, and are left alone. Figures in columns use `tabular-nums`. It is not set for the whole page, because Inter then widens the hyphen in bill codes and web addresses.
+
+## Someone's profile
+
+Barnav found the first version, a table of labels with a "Change" button on every line, not sleek. Since then:
+
+- **Who, then what it costs, then the rest.** The name and the monthly price are the two large lines.
+- **The whole line opens what changes it.** An arrow says so, instead of the same word seven times.
+- **Only what applies is there.** The setup link goes away once it has been used.
