@@ -51,7 +51,7 @@ test("someone new gets every page they may open, with nothing on it", async () =
 
 test("admin pages refuse anyone below an operator", async () => {
   for (const { pages } of [as("Theo Lind"), robin()])
-    for (const page of ["admin", "queue", "members", "mcpRequests"] as const)
+    for (const page of ["admin", "waiting", "queue", "members", "mcpRequests"] as const)
       await expect(pages[page]()).rejects.toMatchObject({ code: "FORBIDDEN" });
 });
 
@@ -167,6 +167,8 @@ test("the queue lists open work, and unpaid seats an admin could start early", a
 
 test("the admin overview adds up seats and this renewal's money", async () => {
   const admin = await marlow().pages.admin();
+  // The sidebar shows the same numbers.
+  expect(await marlow().pages.waiting()).toEqual(admin.queue);
   // 13 people, without the one who is suspended.
   expect(admin.seats).toMatchObject({ taken: 12, waiting: 2, standard: 5, premium: 5 });
   // Collected: Wren, Bex and Idris renewed, plus Kit's new seat and Ola's upgrade.

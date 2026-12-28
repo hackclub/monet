@@ -1,5 +1,5 @@
 "use client";
-import { Empty, Tabs } from "@cloudflare/kumo";
+import { Badge, Empty, LayerCard, Tabs } from "@cloudflare/kumo";
 import { useState } from "react";
 
 import { GlideList } from "~/components/glide-list";
@@ -18,10 +18,10 @@ export function PageHeader({
   greeting?: boolean;
 }) {
   return (
-    <header className="flex flex-wrap items-start justify-between gap-x-8 gap-y-6">
+    <header className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
       <div className="grid gap-2">
         <h1
-          className={`font-serif tracking-tight text-balance ${greeting ? "text-3xl sm:text-4xl" : "text-3xl"}`}
+          className={`font-serif tracking-tight text-balance tabular-nums ${greeting ? "text-3xl sm:text-4xl" : "text-3xl"}`}
         >
           {greeting && (
             <Mark className="mr-3 inline-block size-[0.8em] align-[-0.06em] text-kumo-brand" />
@@ -36,7 +36,7 @@ export function PageHeader({
 }
 
 export const Page = ({ wide, children }: { wide?: boolean; children: React.ReactNode }) => (
-  <div data-wide={wide || undefined} className="grid grid-cols-[minmax(0,1fr)] gap-10">
+  <div data-wide={wide || undefined} className="grid grid-cols-[minmax(0,1fr)] gap-8">
     {children}
   </div>
 );
@@ -46,30 +46,60 @@ export const Heading = ({ children }: { children: React.ReactNode }) => (
   <h2 className="text-lg font-semibold">{children}</h2>
 );
 
-/** Says why there is nothing here, on the page itself instead of in a box. */
+/** The white sheet that everything on a page sits on. What is inside keeps 8px corners and 8px of space. */
+export const Card = ({ className = "", ...props }: React.ComponentProps<typeof LayerCard>) => (
+  <LayerCard {...props} className={`rounded-2xl ${className}`} />
+);
+
+/** Says why there is nothing here, where the rows would be. */
 export const Nothing = ({
   className = "",
   ...props
 }: Pick<
   React.ComponentProps<typeof Empty>,
   "title" | "description" | "contents" | "className"
->) => <Empty {...props} className={`border-0 bg-transparent ${className}`} />;
+>) => (
+  <Card>
+    <Empty {...props} className={`border-0 bg-transparent ${className}`} />
+  </Card>
+);
 
 type Tab = { value: string; label: string; count?: number; content: React.ReactNode };
-export function PageTabs({ tabs, start }: { tabs: [Tab, ...Tab[]]; start?: string }) {
+/** The parts of one page: what they are together, then a switch between them. */
+export function PageTabs({
+  title,
+  tabs,
+  start,
+}: {
+  title: string;
+  tabs: [Tab, ...Tab[]];
+  start?: string;
+}) {
   const [value, setValue] = useState(start ?? tabs[0].value);
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
-      <Tabs
-        variant="segmented"
-        className="w-fit max-w-full"
-        value={value}
-        onValueChange={setValue}
-        tabs={tabs.map((tab) => ({
-          value: tab.value,
-          label: tab.count ? `${tab.label} (${tab.count})` : tab.label,
-        }))}
-      />
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-3">
+        <Heading>{title}</Heading>
+        <span aria-hidden className="h-4 w-px bg-kumo-interact max-sm:hidden" />
+        <Tabs
+          variant="segmented"
+          className="w-fit max-w-full"
+          aria-label={title}
+          value={value}
+          onValueChange={setValue}
+          tabs={tabs.map((tab) => ({
+            value: tab.value,
+            label: (
+              <span className="flex gap-2">
+                {tab.label}
+                {tab.count ? (
+                  <span className="text-kumo-subtle tabular-nums">{tab.count}</span>
+                ) : null}
+              </span>
+            ),
+          }))}
+        />
+      </div>
       <div key={value}>{tabs.find((tab) => tab.value === value)?.content}</div>
     </div>
   );
@@ -91,11 +121,13 @@ export function Rows<T>({
 }) {
   if (items.length === 0) return empty ? <Nothing {...empty} /> : null;
   return (
-    <section className="grid grid-cols-[minmax(0,1fr)] gap-2">
+    <section className="grid grid-cols-[minmax(0,1fr)] gap-3">
       {title && <Heading>{title}</Heading>}
-      <GlideList items={items} itemKey={itemKey} bleed>
-        {children}
-      </GlideList>
+      <Card className="p-1 sm:p-2">
+        <GlideList items={items} itemKey={itemKey}>
+          {children}
+        </GlideList>
+      </Card>
     </section>
   );
 }
@@ -110,9 +142,11 @@ export function RowText({
 }) {
   return (
     <div className="min-w-0 flex-1">
-      <p className="truncate">{title}</p>
+      <p className="truncate font-medium">{title}</p>
       {children && (
-        <div className="flex flex-wrap items-center gap-x-3 text-kumo-subtle">{children}</div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-kumo-subtle">
+          {children}
+        </div>
       )}
     </div>
   );
@@ -126,14 +160,12 @@ export function Flag({
   tone?: "warning" | "danger";
   children: React.ReactNode;
 }) {
-  const [text, dot] =
-    tone === "danger"
-      ? ["text-kumo-danger", "bg-kumo-danger"]
-      : ["text-kumo-warning", "bg-kumo-warning"];
   return (
-    <span className={`flex items-center gap-1.5 ${text}`}>
-      <span aria-hidden className={`size-1.5 shrink-0 rounded-full ${dot}`} />
+    <Badge
+      variant={tone === "danger" ? "error" : "warning"}
+      className="max-w-full whitespace-normal tabular-nums"
+    >
       {children}
-    </span>
+    </Badge>
   );
 }

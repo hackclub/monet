@@ -37,7 +37,9 @@ export function SeatDetail({ seat, renewsOn }: { seat: SeatView; renewsOn: strin
 export function SeatPayment({ seat }: { seat: SeatView }) {
   if (!seat.renews) return null;
   return (
-    <span className="shrink-0 text-kumo-subtle tabular-nums">
+    <span
+      className={`shrink-0 tabular-nums ${seat.payment === "due" ? "font-medium" : "text-kumo-subtle"}`}
+    >
       {seat.payment === "review"
         ? copy.billStatus.charging
         : seat.payment === "paid"

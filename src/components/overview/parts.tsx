@@ -1,11 +1,11 @@
 "use client";
 import { Button, LinkButton } from "@cloudflare/kumo";
-import { ClockIcon, WarningIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 
+import { Anchor } from "~/components/anchor";
 import { GlideList } from "~/components/glide-list";
 import { MemberName } from "~/components/member-profile";
-import { Flag, Heading, RowText } from "~/components/page";
+import { Card, Flag, Heading, RowText } from "~/components/page";
 import { Reveal } from "~/components/reveal";
 import { canChoosePlan, PlanDialog } from "~/components/plan-dialog";
 import { ChangeSeatDialog } from "~/components/seat-menu";
@@ -28,19 +28,13 @@ export function WaitingForPayment({ seats, today }: { seats: SeatView[]; today: 
       : copy.statement.tryingAgain(kind, seat.chargesOn);
   };
   return (
-    <section aria-label={copy.statement.waiting}>
-      <GlideList bleed items={seats} itemKey={(seat) => seat.id}>
-        {(seat) => {
-          const inGrace = today >= seat.graceOn;
-          const Icon = inGrace ? WarningIcon : ClockIcon;
-          return (
+    <section className="grid grid-cols-[minmax(0,1fr)] gap-3">
+      <Heading>{copy.statement.waiting}</Heading>
+      <Card className="p-1 sm:p-2">
+        <GlideList items={seats} itemKey={(seat) => seat.id}>
+          {(seat) => (
             <>
-              <span
-                aria-hidden
-                className={`grid size-9 shrink-0 place-items-center rounded-full ${inGrace ? "bg-kumo-danger-tint text-kumo-danger" : "bg-kumo-warning-tint text-kumo-warning"}`}
-              >
-                <Icon size={18} weight="bold" />
-              </span>
+              <Anchor kind={today >= seat.graceOn ? "trouble" : "waiting"} />
               <div className="min-w-0 flex-1">
                 <p className="font-medium">
                   <MemberName seat={seat}>{copy.statement.notPaid(seat.name)}</MemberName>
@@ -56,13 +50,13 @@ export function WaitingForPayment({ seats, today }: { seats: SeatView[]; today: 
               >
                 {copy.statement.remind}
               </Button>
-              <span className="text-kumo-subtle tabular-nums max-sm:hidden">
+              <span className="font-medium max-sm:hidden tabular-nums">
                 {formatCents(seat.owedCents)}
               </span>
             </>
-          );
-        }}
-      </GlideList>
+          )}
+        </GlideList>
+      </Card>
     </section>
   );
 }
@@ -87,9 +81,15 @@ export function YourSeat({
   const onClose = () => setState((old) => ({ ...old, which: null }));
   const kind = seat.seat;
   return (
-    <section className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
+    <Card
+      render={<section />}
+      className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4 p-4 sm:p-6"
+    >
       <div className="grid gap-1">
-        <Heading>{copy.overview.yourSeat}</Heading>
+        <div className="mb-1 flex items-center gap-3">
+          <Anchor kind="seat" />
+          <Heading>{copy.overview.yourSeat}</Heading>
+        </div>
         {kind && (
           <p>
             <span className="font-medium">{copy.seat[kind]}</span>
@@ -146,18 +146,20 @@ export function YourSeat({
         prices={prices}
         asks={asks}
       />
-    </section>
+    </Card>
   );
 }
 
 export function RecentBills({ bills }: { bills: BillView[] }) {
   if (bills.length === 0) return null;
   return (
-    <section className="grid grid-cols-[minmax(0,1fr)] gap-2">
+    <section className="grid grid-cols-[minmax(0,1fr)] gap-3">
       <Heading>{copy.overview.recentBills}</Heading>
-      <GlideList bleed items={bills} itemKey={(bill) => bill.id}>
-        {(bill) => <BillRow bill={bill} />}
-      </GlideList>
+      <Card className="p-1 sm:p-2">
+        <GlideList items={bills} itemKey={(bill) => bill.id}>
+          {(bill) => <BillRow bill={bill} />}
+        </GlideList>
+      </Card>
     </section>
   );
 }
@@ -165,13 +167,15 @@ export function RecentBills({ bills }: { bills: BillView[] }) {
 export function BillRow({ bill }: { bill: BillView }) {
   return (
     <>
+      <Anchor kind={bill.kind} />
       <RowText title={copy.overview.bill(copy.billKind[bill.kind], bill.name)}>
-        <span>{copy.billingPage.sent(bill.code, bill.on)}</span>
+        <span className="tabular-nums">{copy.billingPage.sent(bill.on)}</span>
+        <span>{bill.code}</span>
         {bill.status !== "paid" && (
           <Flag>{bill.hold ? copy.hold[bill.hold] : copy.billStatus[bill.status]}</Flag>
         )}
       </RowText>
-      <span className="text-kumo-subtle tabular-nums">{formatCents(bill.cents)}</span>
+      <span className="font-medium tabular-nums">{formatCents(bill.cents)}</span>
     </>
   );
 }
@@ -181,42 +185,50 @@ export function Schedule({ cycle, today }: { cycle: CycleView; today: string }) 
   const { usual, ifUnpaid } = splitSchedule(cycle.steps);
   const next = usual.find((step) => step.on >= today)?.id;
   return (
-    <section className="grid grid-cols-[minmax(0,1fr)] gap-4">
+    <section className="grid grid-cols-[minmax(0,1fr)] gap-3">
       <Heading>{copy.statement.schedule}</Heading>
-      <ol className="relative grid auto-cols-fr grid-flow-col">
-        <span aria-hidden className="absolute inset-x-0 top-[3px] h-px bg-kumo-line" />
-        {usual.map((step) => (
-          <li key={step.id} className="relative grid gap-0.5 pr-4">
-            <span
-              aria-hidden
-              className={`mb-2 size-[7px] rounded-full ${step.id === next ? "bg-kumo-contrast" : "bg-kumo-interact"}`}
-            />
-            <span className={step.id === next ? "font-medium" : ""}>
-              {copy.steps[step.id].name}
-            </span>
-            <time dateTime={step.on} className="text-kumo-subtle tabular-nums">
-              {formatDay(step.on)}
-            </time>
-          </li>
-        ))}
-      </ol>
-      <div className="-mx-4 text-kumo-subtle">
-        <Reveal label={copy.statement.ifUnpaid}>
-          <ol className="grid gap-4 px-4 pt-1 pb-3">
-            {ifUnpaid.map((step) => (
-              <li key={step.id}>
-                <p className="flex justify-between gap-4 text-kumo-default">
-                  {copy.steps[step.id].name}
-                  <time dateTime={step.on} className="text-kumo-subtle tabular-nums">
-                    {formatDay(step.on)}
-                  </time>
-                </p>
-                <p>{copy.steps[step.id].note}</p>
-              </li>
-            ))}
-          </ol>
-        </Reveal>
-      </div>
+      <Card className="p-1 sm:p-2">
+        <ol className="relative mx-3 mt-3 mb-4 grid auto-cols-fr grid-flow-col sm:mx-4 sm:mt-4">
+          {/* Through the middle of the 8px dots. */}
+          <span
+            aria-hidden
+            className="absolute inset-x-0 top-1 h-px -translate-y-1/2 bg-kumo-interact"
+          />
+          {usual.map((step) => (
+            <li key={step.id} className="relative grid gap-1 pr-4">
+              <span
+                aria-hidden
+                className={`mb-2 size-2 rounded-full ${step.id === next ? "bg-kumo-contrast" : "bg-anchor-slate"}`}
+              />
+              <span className={step.id === next ? "font-medium" : ""}>
+                {copy.steps[step.id].name}
+              </span>
+              <time dateTime={step.on} className="text-kumo-subtle tabular-nums">
+                {formatDay(step.on)}
+              </time>
+            </li>
+          ))}
+        </ol>
+        <div className="mx-3 border-t border-kumo-line pt-1 text-kumo-subtle sm:mx-4 sm:pt-2">
+          <div className="-mx-3 sm:-mx-4">
+            <Reveal label={copy.statement.ifUnpaid}>
+              <ol className="grid gap-4 px-3 pt-1 pb-3 sm:px-4">
+                {ifUnpaid.map((step) => (
+                  <li key={step.id}>
+                    <p className="flex justify-between gap-4 text-kumo-default">
+                      {copy.steps[step.id].name}
+                      <time dateTime={step.on} className="text-kumo-subtle tabular-nums">
+                        {formatDay(step.on)}
+                      </time>
+                    </p>
+                    <p>{copy.steps[step.id].note}</p>
+                  </li>
+                ))}
+              </ol>
+            </Reveal>
+          </div>
+        </div>
+      </Card>
     </section>
   );
 }

@@ -38,7 +38,7 @@ export function AppConsent({ scopes }: { scopes: AppScope[] }) {
                 }
               />
             ) : (
-              <CheckIcon aria-hidden className="mt-0.5 size-4 text-kumo-success" />
+              <CheckIcon aria-hidden className="mt-1 size-4 text-kumo-success" />
             )}
             <div>
               <p>{text.scopes[scope].title}</p>

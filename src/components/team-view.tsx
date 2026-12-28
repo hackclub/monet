@@ -52,6 +52,7 @@ export function TeamView({ data }: { data: TeamData }) {
         )}
       </Rows>
       <PageTabs
+        title={copy.teamPage.section}
         tabs={[
           {
             value: "members",
@@ -74,7 +75,7 @@ export function TeamView({ data }: { data: TeamData }) {
                       {seat.payer.id !== me && <span>{copy.teamPage.selfPays}</span>}
                     </RowText>
                     <SeatMenu seat={seat} options={options} me={me} />
-                    <span className="w-16 text-right text-kumo-subtle tabular-nums">
+                    <span className="w-16 text-right font-medium tabular-nums">
                       {price(seat) > 0 && formatCents(price(seat))}
                     </span>
                   </>

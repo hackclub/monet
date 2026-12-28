@@ -1,10 +1,9 @@
 "use client";
-import { LayerCard } from "@cloudflare/kumo";
-
+import { Anchor } from "~/components/anchor";
 import { AddMember } from "~/components/add-member";
 import { GlideList } from "~/components/glide-list";
 import { MemberName } from "~/components/member-profile";
-import { Nothing, Page, PageHeader, RowText } from "~/components/page";
+import { Card, Nothing, Page, PageHeader, RowText } from "~/components/page";
 import { Reveal } from "~/components/reveal";
 import { SeatDetail, SeatPayment } from "~/components/seat-row";
 import { copy } from "~/lib/copy";
@@ -77,15 +76,18 @@ export function StatementOverview({ data }: { data: OverviewData }) {
       <PageHeader greeting title={title} detail={detail} action={add} />
       {s.waiting.length > 0 && <WaitingForPayment seats={s.waiting} today={today} />}
       {(s.groups.length > 0 || s.selfPaying.length > 0) && (
-        <section aria-label={copy.statement.next}>
+        <section aria-label={copy.statement.next} className="grid grid-cols-[minmax(0,1fr)] gap-4">
           {s.groups.length > 0 && (
-            <LayerCard className="rounded-2xl p-2 shadow-none">
+            <Card className="p-1 sm:p-2">
               {s.groups.map((group) => (
                 <Reveal
                   key={group.id}
                   defaultOpen={group.members.length <= OPEN_UP_TO}
                   label={
-                    <span className="font-medium">{group.label ?? copy.statement.noSource}</span>
+                    <span className="flex items-center gap-3 font-medium">
+                      <Anchor kind={group.label ? "organization" : "bill"} />
+                      <span className="truncate">{group.label ?? copy.statement.noSource}</span>
+                    </span>
                   }
                   aside={
                     <span className="font-medium tabular-nums">{formatCents(group.cents)}</span>
@@ -94,14 +96,14 @@ export function StatementOverview({ data }: { data: OverviewData }) {
                   <div className="pb-4">{people(group.members)}</div>
                 </Reveal>
               ))}
-              <div className="mx-4 flex items-baseline justify-between border-t border-kumo-line py-4">
+              <div className="mx-3 flex items-baseline justify-between border-t border-kumo-line py-4 sm:mx-4">
                 <span className="font-medium">{copy.statement.total}</span>
                 <span className="font-serif text-2xl tabular-nums">{formatCents(s.cents)}</span>
               </div>
-            </LayerCard>
+            </Card>
           )}
           {s.selfPaying.length > 0 && (
-            <div className="mt-2 -mx-4 text-kumo-subtle sm:mx-2">
+            <Card className="p-1 sm:p-2">
               <Reveal
                 label={
                   s.collecting
@@ -111,7 +113,7 @@ export function StatementOverview({ data }: { data: OverviewData }) {
               >
                 {people(s.selfPaying)}
               </Reveal>
-            </div>
+            </Card>
           )}
         </section>
       )}

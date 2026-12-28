@@ -2,6 +2,7 @@
 import { Button, Input, LinkButton, Select, Switch } from "@cloudflare/kumo";
 import { useState } from "react";
 
+import { Anchor } from "~/components/anchor";
 import { ActionDialog, type DialogControl } from "~/components/action-dialog";
 import { HcbActions, HcbNotice } from "~/components/hcb-connection";
 import { BillRow } from "~/components/overview/parts";
@@ -22,9 +23,14 @@ export function BillingView({ data, result }: { data: BillingData; result: strin
   const [state, setState] = useState<{ id: string | null; count: number }>({ id: null, count: 0 });
   return (
     <Page>
-      <PageHeader title={copy.pages.billing.title} action={<HcbActions hcb={data.hcb} />} />
+      <PageHeader
+        title={copy.pages.billing.title}
+        detail={copy.pages.billing.detail}
+        action={<HcbActions hcb={data.hcb} />}
+      />
       <HcbNotice hcb={data.hcb} result={result} />
       <PageTabs
+        title={text.section}
         start={result ? "sources" : "bills"}
         tabs={[
           {
@@ -52,6 +58,7 @@ export function BillingView({ data, result }: { data: BillingData; result: strin
               <Rows items={data.sources} itemKey={(s) => s.id} empty={text.noSources[data.hcb]}>
                 {(source) => (
                   <>
+                    <Anchor kind="organization" />
                     <RowText title={source.label}>
                       <span>{rankName(source.rank)}</span>
                       <span>{text.used(source.chargedCents, source.monthlyCapCents)}</span>
@@ -124,7 +131,7 @@ function SourceDialog({ source, ...control }: DialogControl & { source: Source }
         onChange={(e) => setCap(e.target.value)}
       />
       <Switch label={text.autopay} checked={autopay} onCheckedChange={setAutopay} />
-      <p className="-mt-3 text-kumo-subtle">{text.autopayHint}</p>
+      <p className="-mt-2 text-kumo-subtle">{text.autopayHint}</p>
     </ActionDialog>
   );
 }

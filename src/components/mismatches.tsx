@@ -1,9 +1,9 @@
 "use client";
-import { Button, Checkbox, Empty, Radio, Select } from "@cloudflare/kumo";
+import { Button, Checkbox, Radio, Select } from "@cloudflare/kumo";
 import { useState } from "react";
 
 import { ActionDialog, type DialogControl } from "~/components/action-dialog";
-import { Heading, Rows, RowText } from "~/components/page";
+import { Heading, Nothing, Rows, RowText } from "~/components/page";
 import { useChange } from "~/components/use-change";
 import { copy } from "~/lib/copy";
 import type { QueueData } from "~/server/views/pages";
@@ -18,8 +18,8 @@ export function Mismatches({ data }: { data: QueueData }) {
   const [state, setState] = useState({ open: false, count: 0 });
   const change = useChange();
   const fix = api.admin.queueFix.useMutation(change(text.fixed));
-  if (!data.listOn) return <Empty {...text.noList} />;
-  if (data.mismatches.length + data.unknown.length === 0) return <Empty {...text.none} />;
+  if (!data.listOn) return <Nothing {...text.noList} />;
+  if (data.mismatches.length + data.unknown.length === 0) return <Nothing {...text.none} />;
 
   // Someone picked earlier may have been put on a team since.
   const emails = data.unknown.map((person) => person.email).filter((email) => picked.has(email));
@@ -31,7 +31,7 @@ export function Mismatches({ data }: { data: QueueData }) {
       return next;
     });
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-10">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-8">
       <Rows title={text.different} items={data.mismatches} itemKey={(item) => item.id}>
         {(item) => (
           <>

@@ -90,7 +90,7 @@ function Details({ profile, onRemoved }: { profile: Profile; onRemoved: () => vo
           onAction={show("seat")}
         >
           {seat.seat && text.price(copy.seat[seat.seat], prices.monthly[seat.seat])}
-          <span className="flex flex-wrap gap-x-3 text-kumo-subtle">
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-kumo-subtle">
             <SeatDetail seat={rest} renewsOn={prices.renewsOn} />
           </span>
         </Line>
@@ -134,8 +134,9 @@ function Details({ profile, onRemoved }: { profile: Profile; onRemoved: () => vo
                 <li key={bill.id} className="flex justify-between gap-4">
                   <span>
                     {copy.billKind[bill.kind]}
-                    <span className="flex flex-wrap gap-x-3 text-kumo-subtle">
-                      {copy.billingPage.sent(bill.code, bill.on)}
+                    <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-kumo-subtle">
+                      <span className="tabular-nums">{copy.billingPage.sent(bill.on)}</span>
+                      <span>{bill.code}</span>
                       {bill.status !== "paid" && (
                         <Flag>
                           {bill.hold ? copy.hold[bill.hold] : copy.billStatus[bill.status]}
@@ -143,7 +144,7 @@ function Details({ profile, onRemoved }: { profile: Profile; onRemoved: () => vo
                       )}
                     </span>
                   </span>
-                  <span className="text-kumo-subtle tabular-nums">{formatCents(bill.cents)}</span>
+                  <span className="font-medium tabular-nums">{formatCents(bill.cents)}</span>
                 </li>
               ))}
             </ul>
@@ -181,8 +182,8 @@ function Line({
 }) {
   return (
     <div className="flex items-start gap-4 py-2 max-sm:flex-wrap max-sm:gap-y-0">
-      <dt className="w-24 shrink-0 py-1.5 text-kumo-subtle max-sm:w-full max-sm:pb-0">{label}</dt>
-      <dd className="min-w-0 flex-1 py-1.5">{children}</dd>
+      <dt className="w-24 shrink-0 py-1 text-kumo-subtle max-sm:w-full max-sm:pb-0">{label}</dt>
+      <dd className="min-w-0 flex-1 py-1">{children}</dd>
       {action && (
         <dd className="-mr-3">
           <Button size="sm" variant="ghost" onClick={onAction} aria-label={`${action}: ${label}`}>
