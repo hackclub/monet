@@ -253,19 +253,24 @@ export function adoptMembers(
 
 export function setPurpose(ctx: ActionContext, input: { accountId: string; purpose: string }) {
   return inTransaction(ctx, async (scope) => {
-    const { account, membership, target } = await lockAccount(scope, input.accountId);
-    authorize(ctx.viewer, "manageMember", target);
-    if (!membership) return refuse("noActiveSeat");
-    const purpose = input.purpose.trim() || refuse("noPurpose");
-    await scope.tx.update(memberships).set({ purpose }).where(eq(memberships.id, membership.id));
-    await audit(scope, {
-      action: "member.purpose",
-      target: account.id,
-      before: { purpose: membership.purpose },
-      after: { purpose },
-    });
-    return { purpose };
+    const found = await lockAccount(scope, input.accountId);
+    authorize(ctx.viewer, "manageMember", found.target);
+    return savePurpose(scope, found, input.purpose);
   });
+}
+
+/** Does not check who is asking. */
+export async function savePurpose(scope: Scope, { account, membership }: Found, text: string) {
+  if (!membership) return refuse("noActiveSeat");
+  const purpose = text.trim() || refuse("noPurpose");
+  await scope.tx.update(memberships).set({ purpose }).where(eq(memberships.id, membership.id));
+  await audit(scope, {
+    action: "member.purpose",
+    target: account.id,
+    before: { purpose: membership.purpose },
+    after: { purpose },
+  });
+  return { purpose };
 }
 
 export function addMember(ctx: ActionContext, input: AddMember) {

@@ -21,7 +21,9 @@ import {
 import { isEmailed } from "~/server/email";
 
 export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
-export type ActionContext = { db: Db; viewer: Viewer; today: string; via: "web" | "mcp" | "job" };
+/** `job` and `airtable` have nobody behind them that Monet knows. */
+type Via = "web" | "mcp" | "job" | "airtable";
+export type ActionContext = { db: Db; viewer: Viewer; today: string; via: Via };
 export type Scope = Omit<ActionContext, "db"> & { tx: Tx };
 
 /** Nobody. It has no permissions, and the audit log leaves out who it was. */
@@ -43,7 +45,7 @@ type Change = { action: string; target: string; before?: unknown; after?: unknow
 export async function audit({ tx, viewer, via }: Scope, change: Change) {
   await tx
     .insert(auditLog)
-    .values({ ...change, actorId: via === "job" ? null : viewer.personId, via });
+    .values({ ...change, actorId: viewer === JOB ? null : viewer.personId, via });
 }
 
 type Message = {

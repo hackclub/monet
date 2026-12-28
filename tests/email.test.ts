@@ -5,6 +5,7 @@ import { enqueue } from "../src/server/actions/core";
 import type { Db } from "../src/server/db";
 import { outbox, people, user } from "../src/server/db/schema";
 import { deliverEmails, PretendTable } from "../src/server/email";
+import { Airtable } from "../src/server/airtable/client";
 import { AirtableTable, getPeopleTable } from "../src/server/email/airtable";
 import { createDatabase } from "./database";
 
@@ -119,14 +120,14 @@ test("Airtable gets 10 rows a request, matched on the Hack Club Auth ID", async 
   globalThis.fetch = fake as unknown as typeof fetch;
   try {
     const rows = Array.from({ length: 21 }, (_, i) => ({ "Hack Club Auth ID": `ident!${i}` }));
-    await new AirtableTable("secret-token", "appBase", 0).save(rows);
+    await new AirtableTable(new Airtable("secret-token", "appBase", 0)).save(rows);
     const bodies = fake.mock.calls.map(([, init]) => JSON.parse(String(init.body)));
     expect(bodies.map((body) => body.records.length)).toEqual([10, 10, 1]);
     expect(bodies[0].performUpsert).toEqual({ fieldsToMergeOn: ["Hack Club Auth ID"] });
 
     globalThis.fetch = (async () =>
       new Response("robin@example.org", { status: 422 })) as unknown as typeof fetch;
-    const failed = new AirtableTable("secret-token", "appBase", 0).save(rows);
+    const failed = new AirtableTable(new Airtable("secret-token", "appBase", 0)).save(rows);
     await expect(failed).rejects.toThrow(/^Airtable answered 422$/);
   } finally {
     globalThis.fetch = real;
