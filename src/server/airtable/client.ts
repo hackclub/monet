@@ -47,7 +47,7 @@ export class Airtable {
   private async request(path: string, method: string, body?: object) {
     const start = Math.max(Date.now(), this.next);
     this.next = start + this.pause;
-    await new Promise((resolve) => setTimeout(resolve, start - Date.now()));
+    await new Promise((resolve) => setTimeout(resolve, Math.max(0, start - Date.now())));
     const response = await fetch(`${API}/${path}`, {
       method,
       headers: { authorization: `Bearer ${this.token}`, "content-type": "application/json" },
