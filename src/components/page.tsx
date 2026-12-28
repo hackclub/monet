@@ -152,17 +152,17 @@ export function RowText({
   );
 }
 
-/** Shows only when something is not normal, so it stands out when it does. */
+/** A status. Seats show one only when something is not normal. Bills always say if they are paid. */
 export function Flag({
   tone = "warning",
   children,
 }: {
-  tone?: "warning" | "danger";
+  tone?: "warning" | "danger" | "success";
   children: React.ReactNode;
 }) {
   return (
     <Badge
-      variant={tone === "danger" ? "error" : "warning"}
+      variant={tone === "danger" ? "error" : tone}
       className="max-w-full whitespace-normal tabular-nums"
     >
       {children}

@@ -2,10 +2,9 @@
 import { Button, LayerDialog } from "@cloudflare/kumo";
 import { useState } from "react";
 
-import { Flag } from "~/components/page";
 import { canChoosePlan } from "~/components/plan-dialog";
 import { holdsSeat, useSeatDialogs } from "~/components/seat-menu";
-import { SeatDetail } from "~/components/seat-row";
+import { BillStatus, SeatDetail } from "~/components/seat-row";
 import { copy } from "~/lib/copy";
 import { formatCents } from "~/lib/format";
 import type { SeatView } from "~/server/views/seats";
@@ -137,11 +136,7 @@ function Details({ profile, onRemoved }: { profile: Profile; onRemoved: () => vo
                     <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-kumo-subtle">
                       <span className="tabular-nums">{copy.billingPage.sent(bill.on)}</span>
                       <span>{bill.code}</span>
-                      {bill.status !== "paid" && (
-                        <Flag>
-                          {bill.hold ? copy.hold[bill.hold] : copy.billStatus[bill.status]}
-                        </Flag>
-                      )}
+                      <BillStatus bill={bill} />
                     </span>
                   </span>
                   <span className="font-medium tabular-nums">{formatCents(bill.cents)}</span>

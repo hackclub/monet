@@ -8,6 +8,7 @@ import { MemberName } from "~/components/member-profile";
 import { Card, Flag, Heading, RowText } from "~/components/page";
 import { Reveal } from "~/components/reveal";
 import { canChoosePlan, PlanDialog } from "~/components/plan-dialog";
+import { BillStatus } from "~/components/seat-row";
 import { ChangeSeatDialog } from "~/components/seat-menu";
 import { useChange } from "~/components/use-change";
 import { copy } from "~/lib/copy";
@@ -171,9 +172,7 @@ export function BillRow({ bill }: { bill: BillView }) {
       <RowText title={copy.overview.bill(copy.billKind[bill.kind], bill.name)}>
         <span className="tabular-nums">{copy.billingPage.sent(bill.on)}</span>
         <span>{bill.code}</span>
-        {bill.status !== "paid" && (
-          <Flag>{bill.hold ? copy.hold[bill.hold] : copy.billStatus[bill.status]}</Flag>
-        )}
+        <BillStatus bill={bill} />
       </RowText>
       <span className="font-medium tabular-nums">{formatCents(bill.cents)}</span>
     </>
