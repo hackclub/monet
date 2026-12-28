@@ -1,9 +1,10 @@
 "use client";
 import { Banner, Button } from "@cloudflare/kumo";
 import { UploadSimpleIcon, WarningIcon } from "@phosphor-icons/react";
-import { useRef, useState } from "react";
+import { useState } from "react";
 
 import { ActionDialog, type DialogControl } from "~/components/action-dialog";
+import { FilePicker } from "~/components/file-picker";
 import { explain, useChange } from "~/components/use-change";
 import { copy } from "~/lib/copy";
 import { formatDay } from "~/lib/format";
@@ -33,15 +34,13 @@ export function ImportList() {
 }
 
 function ImportDialog(control: DialogControl) {
-  const picker = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<{ name: string; csv: string; savedAt: Date } | null>(null);
   const change = useChange();
   const check = api.admin.checkList.useMutation();
   const save = api.admin.importList.useMutation(change(text.done, control.onClose));
   const found = check.data;
 
-  async function pick(chosen: File | undefined) {
-    if (!chosen) return;
+  async function pick(chosen: File) {
     const next = {
       name: chosen.name,
       csv: await chosen.text(),
@@ -62,25 +61,12 @@ function ImportDialog(control: DialogControl) {
       disabled={!file || !found || check.isPending}
       onSubmit={() => file && save.mutate({ csv: file.csv, savedAt: file.savedAt })}
     >
-      <div className="flex flex-wrap items-center gap-3">
-        <input
-          ref={picker}
-          type="file"
-          accept=".csv,text/csv"
-          aria-label={text.choose}
-          className="sr-only"
-          tabIndex={-1}
-          onChange={(event) => {
-            void pick(event.target.files?.[0]);
-            // Lets the same file be picked again after it was exported again.
-            event.target.value = "";
-          }}
-        />
-        <Button loading={check.isPending} onClick={() => picker.current?.click()}>
-          {file ? text.another : text.choose}
-        </Button>
-        {file && <span className="min-w-0 truncate text-kumo-subtle">{file.name}</span>}
-      </div>
+      <FilePicker
+        label={file ? text.another : text.choose}
+        file={file?.name}
+        loading={check.isPending}
+        onPick={pick}
+      />
       {check.error && (
         <Banner
           variant="error"

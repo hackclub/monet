@@ -1,8 +1,11 @@
 "use client";
-import { Button } from "@cloudflare/kumo";
+import { Banner, Button } from "@cloudflare/kumo";
+import { WarningIcon } from "@phosphor-icons/react";
 
 import { Anchor, type AnchorKind } from "~/components/anchor";
 import { ImportList } from "~/components/import-list";
+import { ImportTeams } from "~/components/import-teams";
+import { LedgerCheck } from "~/components/ledger-check";
 import { Mismatches } from "~/components/mismatches";
 import { Flag, Page, PageHeader, PageTabs, Rows, RowText } from "~/components/page";
 import { Transfers } from "~/components/transfers";
@@ -35,7 +38,18 @@ export function QueueView({ data }: { data: QueueData }) {
       <PageHeader
         title={copy.pages.queue.title}
         detail={text.detail(data.listOn, data.toCheck)}
-        action={<ImportList />}
+        action={
+          <div className="flex flex-wrap gap-2">
+            <ImportTeams />
+            <ImportList />
+          </div>
+        }
+      />
+      <Banner
+        variant="alert"
+        icon={<WarningIcon weight="fill" />}
+        title={copy.trial.warning}
+        description={copy.trial.warningDetail}
       />
       <PageTabs
         title={text.section}
@@ -105,6 +119,7 @@ export function QueueView({ data }: { data: QueueData }) {
             count: data.mismatches.length + data.unknown.length,
             content: <Mismatches data={data} />,
           },
+          { value: "ledger", label: copy.ledger.tab, content: <LedgerCheck /> },
           {
             value: "transfers",
             label: text.tabs.transfers,

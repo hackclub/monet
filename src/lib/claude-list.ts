@@ -2,6 +2,7 @@
 // Nothing here has side effects.
 import type { AccountStatus } from "~/lib/billing/bills";
 import { copy } from "~/lib/copy";
+import { readCsv } from "~/lib/csv";
 import type { Seat } from "~/lib/seats";
 
 const COLUMNS = ["Name", "Email", "Role", "Status", "Seat Tier"] as const;
@@ -20,59 +21,16 @@ export type ClaudeMember = {
 const has = <T extends object>(options: T, key: string): key is Extract<keyof T, string> =>
   Object.hasOwn(options, key);
 
-/** Splits CSV text into rows, each with the line it starts on. Quotes may hold commas and lines. */
-function readRows(text: string) {
-  const rows: { line: number; cells: string[] }[] = [];
-  let cells: string[] = [];
-  let cell = "";
-  let quoted = false;
-  let line = 1;
-  let start = 1;
-  const endRow = () => {
-    cells.push(cell);
-    if (cells.some((value) => value.trim() !== "")) rows.push({ line: start, cells });
-    cells = [];
-    cell = "";
-  };
-  for (let i = 0; i < text.length; i++) {
-    const char = text[i]!;
-    if (char === "\n") line++;
-    if (quoted) {
-      if (char !== '"') cell += char;
-      else if (text[i + 1] === '"') {
-        cell += '"';
-        i++;
-      } else quoted = false;
-    } else if (char === '"') quoted = true;
-    else if (char === ",") {
-      cells.push(cell);
-      cell = "";
-    } else if (char === "\n") {
-      endRow();
-      start = line;
-    } else if (char !== "\r") cell += char;
-  }
-  endRow();
-  return { rows, cutOff: quoted };
-}
-
 /** Anything unexpected refuses the whole file, because a guess here would change who has a seat. */
 export function parseMemberList(
   text: string,
 ): { members: ClaudeMember[]; error?: never } | { error: string; members?: never } {
   const errors = copy.memberList.errors;
-  const { rows, cutOff } = readRows(text.replace(/^\uFEFF/, ""));
-  const [header, ...body] = rows;
-  const names = header?.cells.map((name) => name.trim()) ?? [];
-  const missing = COLUMNS.filter((name) => !names.includes(name));
-  if (missing.length > 0) return { error: errors.columns(missing.join(", ")) };
-  if (cutOff) return { error: errors.cutOff };
-  if (body.length === 0) return { error: errors.empty };
+  const { rows, error } = readCsv(text, COLUMNS);
+  if (error !== undefined) return { error };
 
   const members = new Map<string, ClaudeMember>();
-  for (const { line, cells } of body) {
-    if (cells.length !== names.length) return { error: errors.row(line) };
-    const read = (name: (typeof COLUMNS)[number]) => cells[names.indexOf(name)]!.trim();
+  for (const { line, read } of rows) {
     const email = read("Email").toLowerCase();
     const [role, status, tier] = [read("Role"), read("Status"), read("Seat Tier")];
     if (!/^[^\s@]+@[^\s@]+$/.test(email)) return { error: errors.value(line, "Email") };

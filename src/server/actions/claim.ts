@@ -1,5 +1,5 @@
 // Connects a seat a sponsor added to the person it is for, once they sign in to Monet.
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, or, sql } from "drizzle-orm";
 import { createHash, randomBytes } from "node:crypto";
 
 import { authorize, type Viewer } from "~/server/api/trpc";
@@ -11,6 +11,7 @@ import {
   monthlyDonations,
   outbox,
   people,
+  teamMoves,
   teams,
 } from "~/server/db/schema";
 import { audit, inTransaction, lockAccount, refuse, type ActionContext, type Tx } from "./core";
@@ -60,6 +61,31 @@ export async function readSetupLink(db: Db | Tx, viewer: Viewer, token: string) 
   };
 }
 
+/** An admin can import a team before its sponsor has signed in. */
+async function takeOverTeam(tx: Tx, from: string, to: string) {
+  const [theirs] = await tx.select().from(teams).where(eq(teams.sponsorId, from));
+  if (!theirs) return;
+  const [own] = await tx.select().from(teams).where(eq(teams.sponsorId, to));
+  if (!own) {
+    await tx.update(teams).set({ sponsorId: to }).where(eq(teams.id, theirs.id));
+    return;
+  }
+  // They made a team of their own in the meantime. A sponsor has only one, so it takes everyone in.
+  await tx
+    .update(teamMoves)
+    .set({ status: "declined" })
+    .where(
+      and(
+        eq(teamMoves.status, "waiting"),
+        or(eq(teamMoves.fromTeamId, theirs.id), eq(teamMoves.toTeamId, theirs.id)),
+      ),
+    );
+  await tx
+    .update(memberships)
+    .set({ teamId: own.id })
+    .where(and(eq(memberships.teamId, theirs.id), isNull(memberships.endsAt)));
+}
+
 export function claimSeat(ctx: ActionContext, input: { token: string }) {
   return inTransaction(ctx, async (scope) => {
     const { tx, viewer } = scope;
@@ -73,12 +99,14 @@ export function claimSeat(ctx: ActionContext, input: { token: string }) {
       .update(claudeAccounts)
       .set({ personId: to, setupTokenHash: null, setupExpiresAt: null })
       .where(eq(claudeAccounts.id, account.id));
-    // Until now a stand-in held their place. Whatever it was to pay for is theirs.
-    const mine = (table: typeof bills | typeof memberships | typeof monthlyDonations) =>
-      and(eq(table.accountId, account.id), eq(table.payerId, from));
-    await tx.update(memberships).set({ payerId: to }).where(mine(memberships));
-    await tx.update(bills).set({ payerId: to }).where(mine(bills));
-    await tx.update(monthlyDonations).set({ payerId: to }).where(mine(monthlyDonations));
+    // Until now a stand-in held their place. Whatever it sponsored or was to pay for is theirs.
+    await takeOverTeam(tx, from, to);
+    await tx.update(memberships).set({ payerId: to }).where(eq(memberships.payerId, from));
+    await tx.update(bills).set({ payerId: to }).where(eq(bills.payerId, from));
+    await tx
+      .update(monthlyDonations)
+      .set({ payerId: to })
+      .where(eq(monthlyDonations.payerId, from));
     await tx
       .update(outbox)
       .set({ payload: sql`jsonb_set(${outbox.payload}, '{to}', to_jsonb(${to}::text))` })

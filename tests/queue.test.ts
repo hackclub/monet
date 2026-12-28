@@ -58,7 +58,7 @@ describe("reading the file", () => {
   });
 
   test("refuses anything it does not know, and says where", () => {
-    const { errors } = copy.memberList;
+    const errors = { ...copy.csv, ...copy.memberList.errors };
     expect(parseMemberList("").error).toBe(errors.columns(HEADER.replaceAll(",", ", ")));
     expect(parseMemberList("Name,Email,Role,Status\na,a@b.co,User,Active").error).toBe(
       errors.columns("Seat Tier"),

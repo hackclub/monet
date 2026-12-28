@@ -70,7 +70,7 @@ export const isUnknown = (tx: Tx | Db) =>
   );
 
 /** One caller at a time, so two people cannot both take the last seat. */
-const lockSeats = (tx: Tx) => tx.execute(sql`select pg_advisory_xact_lock(${SEATS_LOCK})`);
+export const lockSeats = (tx: Tx) => tx.execute(sql`select pg_advisory_xact_lock(${SEATS_LOCK})`);
 
 export async function openTask(tx: Tx, accountId: string) {
   const [task] = await tx
@@ -186,7 +186,7 @@ export type AddMember = {
 };
 
 /** Puts someone who already has a seat in Claude on a team. They start paying at the next renewal. */
-async function adopt(
+export async function adopt(
   scope: Scope,
   member: ClaudeMember,
   to: {
@@ -194,7 +194,7 @@ async function adopt(
     payer: "sponsor" | "member";
     /** Left out when an admin does it. The sponsor is asked for it afterwards. */
     purpose?: string | null;
-    /** Only for the viewer's own seat. */
+    /** When Monet knows them already, such as for the viewer's own seat. */
     personId?: string;
     name?: string;
   },

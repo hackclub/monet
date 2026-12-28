@@ -37,6 +37,7 @@ export const copy = {
   team: { defaultName: (name: string) => `${name}'s team` },
   errors: {
     noFreeSeats: "All 150 seats are taken. Remove someone, or wait for an admin to free a seat.",
+    notInTrial: "This only works during the trial.",
     alreadyHasSeat: "That email already has a seat, or is waiting for one.",
     onAnotherTeam: "That person is on another team. Ask to move them instead.",
     stillLeaving: "An admin is still taking away this person's old seat. Try again after that.",
@@ -579,6 +580,9 @@ export const copy = {
       "task.reopen": (_who: string, about: string) =>
         `The change for ${about} went back to the queue, because Claude does not show it`,
       "task.add": (who: string, about: string) => `${who} asked an admin to fix ${about} in Claude`,
+      "teams.import": (who: string) => `${who} imported teams from a file`,
+      "trial.paid": (who: string, about: string) =>
+        `${who} marked the bill for ${about} as paid to the current bot`,
       "list.import": (who: string) => `${who} imported Claude's member list`,
       "member.move": (who: string, about: string) => `${who} moved ${about} to another team`,
       "member.remind": (who: string, about: string) => `${who} sent a reminder about ${about}`,
@@ -700,14 +704,84 @@ export const copy = {
     submit: "Import",
     done: "Member list imported",
     errors: {
-      columns: (names: string) => `These columns are missing: ${names}.`,
-      cutOff: "It ends in the middle of a value, so part of it is missing. Export it again.",
-      empty: "It lists nobody.",
-      row: (line: number) => `Line ${line} has the wrong number of columns.`,
       value: (line: number, column: string) =>
         `Line ${line} has something in ${column} that Monet does not know. Claude may have changed its export.`,
       twice: (line: number) => `Line ${line} repeats an email from an earlier line.`,
     },
+  },
+  csv: {
+    columns: (names: string) => `These columns are missing: ${names}.`,
+    cutOff: "It ends in the middle of a value, so part of it is missing. Save it again.",
+    empty: "It has no rows.",
+    row: (line: number) => `Line ${line} has the wrong number of columns.`,
+  },
+  trial: {
+    warning: "This is a trial, so change nothing in Claude",
+    warningDetail:
+      "This list shows what Monet would ask for. The current billing bot still decides who has a seat.",
+  },
+  teamsFile: {
+    button: "Import teams",
+    title: "Import teams",
+    description:
+      "Say in one file who sponsors and who pays for each person. Download the list, fill it in, and choose it here.",
+    download: "Download list",
+    choose: "Choose file",
+    another: "Choose another file",
+    refused: "This file cannot be imported",
+    submit: "Import",
+    done: "Teams imported",
+    added: (n: number) => `Puts ${n} ${n === 1 ? "person" : "people"} on a team`,
+    changed: (n: number) =>
+      `Changes the team, payer or purpose of ${n} ${n === 1 ? "person" : "people"}`,
+    teams: (n: number) => `Makes ${n} new ${n === 1 ? "team" : "teams"}`,
+    same: (n: number) => `${n} ${n === 1 ? "is" : "are"} already as the file says`,
+    blank: (n: number) => `Skips ${n} without a sponsor`,
+    noSeat: "Skipped, because they have no seat:",
+    noSponsor:
+      "Skipped, because Monet does not know their sponsor. The sponsor has to sign in once:",
+    value: (line: number, column: string, allowed: string) =>
+      `Line ${line} needs ${allowed} in ${column}.`,
+    email: "an email",
+    payer: "Sponsor or Member",
+    twice: (line: number) => `Line ${line} repeats an email from an earlier line.`,
+    long: (line: number, column: string) => `Line ${line} has too much text in ${column}.`,
+  },
+  ledger: {
+    tab: "Ledger check",
+    title: "Compare with the current bot",
+    description:
+      "Choose both exports to see where Monet and the current bot disagree about this renewal. Nothing in either of them changes.",
+    payments: "Bot's payments",
+    paymentsHint: 'The Payments table from the bot\'s Airtable base, with "Download CSV".',
+    money: "HCB ledger",
+    moneyHint: "The clearinghouse's transactions for the same month, exported from HCB as CSV.",
+    choose: "Choose file",
+    compare: "Compare",
+    refused: "These files cannot be compared",
+    value: (line: number, column: string) =>
+      `Line ${line} has something else than expected in ${column}.`,
+    noMonth: (month: string) => `The bot's payments have nothing for ${month}.`,
+    totals: {
+      monet: "Monet billed",
+      paid: "Of that, paid to the bot",
+      ledger: "Came in on HCB",
+    },
+    agree: (n: number) =>
+      `${n} of the people Monet billed ${n === 1 ? "has" : "have"} paid the bot`,
+    differences: "Differences",
+    noDifferences: { title: "No differences", description: "Monet, the bot and HCB agree." },
+    kinds: {
+      not_paid: "Monet billed them, but the bot has no payment yet",
+      no_record: "Monet billed them, but the bot did not",
+      no_bill: "The bot billed them, but Monet did not",
+      not_in_ledger: "The bot counts this as paid, but HCB shows no transfer of this amount",
+      unexplained: "Came in on HCB, but fits no payment the bot knows",
+    },
+    mark: (n: number) => `Mark ${n} as paid`,
+    markDetail:
+      "Without this, Monet would list everyone as unpaid. It moves no money, and is only for the trial.",
+    marked: (n: number) => `Marked ${n} ${n === 1 ? "bill" : "bills"} as paid`,
   },
   mismatches: {
     noSeat: "no seat",

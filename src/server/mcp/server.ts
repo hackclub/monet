@@ -246,6 +246,7 @@ export function createMcpServer({ db, today, baseURL, grant }: ServerOptions) {
       const { tasks, unpaid, refunds, moves } = await pages.queue();
       return {
         today,
+        warning: `${copy.trial.warning}. ${copy.trial.warningDetail}`,
         tasks: tasks.map(({ id, days, ...task }) => ({ taskId: id, ...task, daysWaiting: days })),
         waitingForPayment: unpaid.map(({ name, code, seat, cents }) => ({
           name,
