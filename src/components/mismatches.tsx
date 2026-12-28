@@ -3,7 +3,7 @@ import { Button, Checkbox, Empty, Radio, Select } from "@cloudflare/kumo";
 import { useState } from "react";
 
 import { ActionDialog, type DialogControl } from "~/components/action-dialog";
-import { Rows, RowText } from "~/components/page";
+import { Heading, Rows, RowText } from "~/components/page";
 import { useChange } from "~/components/use-change";
 import { copy } from "~/lib/copy";
 import type { QueueData } from "~/server/views/pages";
@@ -54,9 +54,9 @@ export function Mismatches({ data }: { data: QueueData }) {
       </Rows>
       {data.unknown.length > 0 && (
         <section className="grid grid-cols-[minmax(0,1fr)] gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-4 pl-6">
+          <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="grid gap-1">
-              <h2 className="font-medium">{text.unknown}</h2>
+              <Heading>{text.unknown}</Heading>
               <p className="text-kumo-subtle">{text.unknownDetail}</p>
             </div>
             <Button

@@ -1,4 +1,5 @@
 import "@fontsource-variable/inter/index.css";
+import "@fontsource-variable/source-serif-4/opsz.css";
 import "~/styles/globals.css";
 
 import type { Metadata } from "next";

@@ -1,10 +1,19 @@
 "use client";
-import { Button, Empty, Input, InputArea, LayerCard, Select } from "@cloudflare/kumo";
+import { Button, Input, InputArea, LayerCard, Select } from "@cloudflare/kumo";
 import { PlusIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 
 import { ActionDialog, type DialogControl } from "~/components/action-dialog";
-import { Flag, Page, PageHeader, PageTabs, Rows, RowText } from "~/components/page";
+import {
+  Flag,
+  Heading,
+  Nothing,
+  Page,
+  PageHeader,
+  PageTabs,
+  Rows,
+  RowText,
+} from "~/components/page";
 import { useChange } from "~/components/use-change";
 import { ConnectApp } from "~/components/connect-app";
 import { copy } from "~/lib/copy";
@@ -133,12 +142,12 @@ export function McpRequestsView({ data }: { data: McpRequestsData }) {
         title={copy.pages.mcpRequests.title}
         detail={data.canApprove ? undefined : text.ownersOnly}
       />
-      {nothing && <Empty className="enter" {...text.noRequests} />}
+      {nothing && <Nothing className="enter" {...text.noRequests} />}
       {data.waiting.length > 0 && (
         <section className="enter grid gap-4 [--i:1]">
-          <h2 className="font-medium">{text.waiting}</h2>
+          <Heading>{text.waiting}</Heading>
           {data.waiting.map((request) => (
-            <LayerCard key={request.id} className="grid gap-5 p-6">
+            <LayerCard key={request.id} className="grid gap-5 rounded-2xl p-6 shadow-none">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="min-w-0">
                   <h3 className="font-medium">{request.name}</h3>

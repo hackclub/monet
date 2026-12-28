@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { ActionDialog, type DialogControl } from "~/components/action-dialog";
-import { Flag, Page, PageHeader, Rows, RowText } from "~/components/page";
+import { Flag, Heading, Page, PageHeader, Rows, RowText } from "~/components/page";
 import { useChange } from "~/components/use-change";
 import { copy } from "~/lib/copy";
 import { formatCents, parseDollars } from "~/lib/format";
@@ -41,73 +41,71 @@ export function AdminView({ data }: { data: AdminData }) {
           description={text.lowDetail}
         />
       )}
-      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-12 lg:grid-cols-[minmax(0,1fr)_17rem] lg:gap-16">
-        <div className="enter grid min-w-0 gap-12 [--i:1]">
-          <section className="grid gap-3">
-            <h2 className="px-6 font-medium">{text.work}</h2>
-            {work.length === 0 ? (
-              <p className="px-6 text-kumo-subtle">{text.clear}</p>
-            ) : (
-              <Rows items={work} itemKey={(item) => item.name}>
-                {(item) => (
-                  <>
-                    <RowText
-                      title={
-                        // The link covers the whole row.
-                        <Link href={item.href} className="after:absolute after:inset-0">
-                          {item.name}
-                        </Link>
-                      }
-                    >
-                      {item.detail}
-                    </RowText>
-                    <span className="font-medium tabular-nums">{item.n}</span>
-                  </>
-                )}
-              </Rows>
-            )}
-          </section>
-          <Rows title={text.teams} items={teams} itemKey={(team) => team.id} empty={text.noTeams}>
-            {(team) => (
-              <>
-                <RowText title={team.name}>
-                  <span>{text.team(team.sponsor, team.members)}</span>
-                  {team.unpaid > 0 && <Flag>{text.unpaid(team.unpaid)}</Flag>}
-                </RowText>
-                <span className="text-kumo-subtle tabular-nums">{formatCents(team.cents)}</span>
-              </>
-            )}
-          </Rows>
-        </div>
-        <aside className="enter grid gap-10 [--i:2]">
-          <section className="grid gap-3">
-            <Meter
-              label={text.meter}
-              value={seats.taken}
-              max={seats.limit}
-              customValue={text.of(seats.taken, seats.limit)}
-            />
-            <p className="text-kumo-subtle">
-              {text.split(seats.standard, seats.premium, seats.waiting)}
-            </p>
-          </section>
-          <section className="grid gap-4">
-            <h2 className="text-kumo-subtle">{text.money(data.renewsOn)}</h2>
-            <dl className="grid gap-3">
-              <Amount name={text.collected}>{formatCents(money.collected)}</Amount>
-              <Amount name={text.due}>{formatCents(money.due)}</Amount>
-              <Amount name={text.failed}>{formatCents(money.failed)}</Amount>
-              <Amount name={text.invoice}>
-                {money.invoice === null ? text.noInvoice : formatCents(money.invoice)}
-              </Amount>
-              {money.invoice !== null && (
-                <Amount name={text.gap}>{formatCents(money.collected - money.invoice)}</Amount>
+      <div className="enter grid grid-cols-[minmax(0,1fr)] gap-12 [--i:1]">
+        <section className="grid gap-3">
+          <Meter
+            label={text.meter}
+            value={seats.taken}
+            max={seats.limit}
+            customValue={text.of(seats.taken, seats.limit)}
+          />
+          <p className="text-kumo-subtle">
+            {text.split(seats.standard, seats.premium, seats.waiting)}
+          </p>
+        </section>
+        <section className="grid grid-cols-[minmax(0,1fr)] gap-2">
+          <Heading>{text.work}</Heading>
+          {work.length === 0 ? (
+            <p className="text-kumo-subtle">{text.clear}</p>
+          ) : (
+            <Rows items={work} itemKey={(item) => item.name}>
+              {(item) => (
+                <>
+                  <RowText
+                    title={
+                      // The link covers the whole row.
+                      <Link href={item.href} className="after:absolute after:inset-0">
+                        {item.name}
+                      </Link>
+                    }
+                  >
+                    {item.detail}
+                  </RowText>
+                  <span className="font-medium tabular-nums">{item.n}</span>
+                </>
               )}
-            </dl>
+            </Rows>
+          )}
+        </section>
+        <section className="grid gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <Heading>{text.money(data.renewsOn)}</Heading>
             <EnterInvoice cents={money.invoice} />
-          </section>
-          <p className="text-kumo-subtle">{text.later}</p>
-        </aside>
+          </div>
+          <dl className="divide-y divide-kumo-line">
+            <Amount name={text.collected}>{formatCents(money.collected)}</Amount>
+            <Amount name={text.due}>{formatCents(money.due)}</Amount>
+            <Amount name={text.failed}>{formatCents(money.failed)}</Amount>
+            <Amount name={text.invoice}>
+              {money.invoice === null ? text.noInvoice : formatCents(money.invoice)}
+            </Amount>
+            {money.invoice !== null && (
+              <Amount name={text.gap}>{formatCents(money.collected - money.invoice)}</Amount>
+            )}
+          </dl>
+        </section>
+        <Rows title={text.teams} items={teams} itemKey={(team) => team.id} empty={text.noTeams}>
+          {(team) => (
+            <>
+              <RowText title={team.name}>
+                <span>{text.team(team.sponsor, team.members)}</span>
+                {team.unpaid > 0 && <Flag>{text.unpaid(team.unpaid)}</Flag>}
+              </RowText>
+              <span className="text-kumo-subtle tabular-nums">{formatCents(team.cents)}</span>
+            </>
+          )}
+        </Rows>
+        <p className="text-kumo-subtle">{text.later}</p>
       </div>
     </Page>
   );
@@ -158,7 +156,7 @@ function InvoiceDialog({ cents, ...control }: DialogControl & { cents: number | 
 }
 
 const Amount = ({ name, children }: { name: string; children: React.ReactNode }) => (
-  <div className="flex justify-between gap-4">
+  <div className="flex justify-between gap-4 py-3">
     <dt>{name}</dt>
     <dd className="text-kumo-subtle tabular-nums">{children}</dd>
   </div>

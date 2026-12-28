@@ -1,5 +1,5 @@
 "use client";
-import { Badge, Breadcrumbs, Sidebar } from "@cloudflare/kumo";
+import { Badge, Sidebar } from "@cloudflare/kumo";
 import {
   ClockCounterClockwiseIcon,
   CreditCardIcon,
@@ -15,7 +15,6 @@ import { usePathname } from "next/navigation";
 
 import { AccountMenu } from "~/components/account-menu";
 import { Mark } from "~/components/mark";
-import { ThemeToggle } from "~/components/theme-toggle";
 import { copy } from "~/lib/copy";
 import { PAGES, type PageName } from "~/lib/pages";
 import { atLeast, type Role } from "~/lib/roles";
@@ -41,14 +40,20 @@ export function Shell({ name, role, children }: Props) {
   const current = pages.find(([href]) => href === path)?.[1];
   const title = current ? copy.pages[current.name].title : copy.notFound.title;
   return (
-    <Sidebar.Provider defaultOpen>
+    <Sidebar.Provider
+      defaultOpen
+      className="[--sidebar-active-bg:light-dark(#e8e6dc,#141413)] [--sidebar-bg:var(--color-kumo-elevated)]"
+    >
       {/* Kumo sizes this to its links, so pin it to the window. */}
       <Sidebar aria-label={copy.nav.label} className="md:sticky md:top-0 md:h-svh">
-        <Sidebar.Header>
-          <div className="flex w-full min-w-0 items-center gap-2 px-3 group-data-[state=collapsed]/sidebar:px-2">
-            <Mark className="size-4 shrink-0 text-kumo-link" />
-            <span className="truncate text-sm font-semibold">{copy.app.name}</span>
-          </div>
+        <Sidebar.Header className="h-14 border-0 px-[11px] group-not-data-[state=collapsed]/sidebar:pl-6.5">
+          <span className="flex min-w-0 flex-1 items-center gap-2 group-data-[state=collapsed]/sidebar:hidden">
+            <Mark className="size-4.5 shrink-0 text-kumo-brand" />
+            <span className="truncate font-serif text-xl font-medium tracking-tight">
+              {copy.app.name}
+            </span>
+          </span>
+          <Sidebar.Trigger />
         </Sidebar.Header>
         <Sidebar.Content>
           {(["team", "organization", "admin"] as const).map((group) => {
@@ -56,7 +61,9 @@ export function Shell({ name, role, children }: Props) {
             return (
               links.length > 0 && (
                 <Sidebar.Group key={group}>
-                  <Sidebar.GroupLabel>{copy.nav[group]}</Sidebar.GroupLabel>
+                  <Sidebar.GroupLabel className="**:text-xs **:font-normal">
+                    {copy.nav[group]}
+                  </Sidebar.GroupLabel>
                   <Sidebar.Menu>
                     {links.map(([href, page]) => (
                       <Sidebar.MenuButton
@@ -64,6 +71,7 @@ export function Shell({ name, role, children }: Props) {
                         icon={ICONS[page.name]}
                         href={href}
                         active={href === path}
+                        className="text-base font-normal"
                       >
                         {copy.pages[page.name].title}
                       </Sidebar.MenuButton>
@@ -74,32 +82,22 @@ export function Shell({ name, role, children }: Props) {
             );
           })}
         </Sidebar.Content>
-        <Sidebar.Footer>
-          <Sidebar.Trigger />
+        <Sidebar.Footer className="h-16 px-[11px] group-not-data-[state=collapsed]/sidebar:px-[11px]">
+          <AccountMenu name={name} role={role} />
         </Sidebar.Footer>
       </Sidebar>
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex min-h-14 items-center justify-between gap-4 border-b border-kumo-line bg-kumo-base px-4 py-2 sm:px-6">
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="md:hidden">
-              <Sidebar.Trigger />
-            </span>
-            <span className="truncate font-medium sm:hidden">{title}</span>
-            <div className="max-sm:hidden">
-              <Breadcrumbs>
-                <Breadcrumbs.Link href="/">{copy.app.name}</Breadcrumbs.Link>
-                <Breadcrumbs.Separator />
-                <Breadcrumbs.Current>{title}</Breadcrumbs.Current>
-              </Breadcrumbs>
-            </div>
-            <Badge variant="warning">{copy.topbar.dryRun}</Badge>
-          </div>
-          <div className="flex items-center gap-2">
-            <ThemeToggle />
-            <AccountMenu name={name} role={role} />
-          </div>
+        <header className="flex h-14 shrink-0 items-center gap-2 px-3 sm:px-5">
+          <span className="md:hidden">
+            <Sidebar.Trigger />
+          </span>
+          <span className="truncate font-medium md:hidden">{title}</span>
+          <Badge variant="warning" className="ml-auto">
+            {copy.topbar.dryRun}
+          </Badge>
         </header>
-        <main className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-8 lg:px-12 lg:py-14">
+        {/* One reading column, as in Claude's settings. Only a page with a wide table asks for more. */}
+        <main className="mx-auto w-full max-w-4xl px-4 pt-6 pb-20 has-data-wide:max-w-7xl sm:px-8 lg:pt-10">
           {children}
         </main>
       </div>

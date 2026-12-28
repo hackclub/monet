@@ -1,7 +1,7 @@
 "use client";
 import { Button, ClipboardText, LayerCard } from "@cloudflare/kumo";
 
-import { Rows, RowText } from "~/components/page";
+import { Heading, Rows, RowText } from "~/components/page";
 import { useChange } from "~/components/use-change";
 import { copy } from "~/lib/copy";
 import type { Connection } from "~/server/mcp/grants";
@@ -14,9 +14,9 @@ export function ConnectApp({ address, apps }: { address: string; apps: Connectio
   const disconnect = api.apps.disconnect.useMutation(change(text.disconnected));
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-10">
-      <LayerCard className="grid grid-cols-[minmax(0,1fr)] gap-6 p-6">
+      <LayerCard className="grid grid-cols-[minmax(0,1fr)] gap-6 rounded-2xl p-6 shadow-none">
         <div className="grid gap-1.5">
-          <h2 className="font-medium">{text.title}</h2>
+          <Heading>{text.title}</Heading>
           <p className="text-kumo-subtle">{text.description}</p>
         </div>
         <Copyable label={text.address} value={address} note={text.where} />

@@ -9,6 +9,7 @@
         "@better-auth/oauth-provider": "1.7.32",
         "@cloudflare/kumo": "2.22.0",
         "@fontsource-variable/inter": "^6.0.0",
+        "@fontsource-variable/source-serif-4": "^6.0.1",
         "@modelcontextprotocol/server": "^2.6.0",
         "@phosphor-icons/react": "^2.1.10",
         "@t3-oss/env-nextjs": "^0.13.11",
@@ -146,6 +147,8 @@
     "@floating-ui/utils": ["@floating-ui/utils@0.2.13", "", {}, "sha512-5dSoJ3TQsGLtUbvINWs/cpQv8VIzMF7s3axJYsYdhE7D8CFVwT60c3RTEuXZVCmwlIp36dqaeBQ5mvy4c0A2jg=="],
 
     "@fontsource-variable/inter": ["@fontsource-variable/inter@6.0.0", "", {}, "sha512-sMmOXLk3u91uicB3uoUosbHxmCsVDkUmoLLWerjtW84E7GM7+l7UWnL88QpLGBu+Q+LSVGRUAke1POLzaTCFng=="],
+
+    "@fontsource-variable/source-serif-4": ["@fontsource-variable/source-serif-4@6.0.1", "", {}, "sha512-+LXvXcLgNWzHAucVg1A5Xf8v0Spq46JuVbHgyUxX6nisf1rdz2oFjdLKznTJWewmmV8D8qF6Hf+mAJVNA7b4eQ=="],
 
     "@img/colour": ["@img/colour@1.1.0", "", {}, "sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ=="],
 

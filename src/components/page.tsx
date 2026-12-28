@@ -1,22 +1,33 @@
 "use client";
-import { Empty, LayerCard, Tabs } from "@cloudflare/kumo";
+import { Empty, Tabs } from "@cloudflare/kumo";
 import { useState } from "react";
 
 import { GlideList } from "~/components/glide-list";
+import { Mark } from "~/components/mark";
 
 export function PageHeader({
   title,
   detail,
   action,
+  greeting = false,
 }: {
   title: string;
   detail?: string;
   action?: React.ReactNode;
+  /** For a home page: the mark and a larger line, like the one Claude opens with. */
+  greeting?: boolean;
 }) {
   return (
     <header className="enter flex flex-wrap items-start justify-between gap-x-8 gap-y-6">
       <div className="grid gap-2">
-        <h1 className="text-3xl font-semibold tracking-tight text-balance">{title}</h1>
+        <h1
+          className={`font-serif tracking-tight text-balance ${greeting ? "text-3xl sm:text-4xl" : "text-3xl"}`}
+        >
+          {greeting && (
+            <Mark className="mr-3 inline-block size-[0.8em] align-[-0.06em] text-kumo-brand" />
+          )}
+          {title}
+        </h1>
         {detail && <p className="text-kumo-subtle">{detail}</p>}
       </div>
       {action}
@@ -24,9 +35,25 @@ export function PageHeader({
   );
 }
 
-export const Page = ({ children }: { children: React.ReactNode }) => (
-  <div className="grid grid-cols-[minmax(0,1fr)] gap-10">{children}</div>
+export const Page = ({ wide, children }: { wide?: boolean; children: React.ReactNode }) => (
+  <div data-wide={wide || undefined} className="grid grid-cols-[minmax(0,1fr)] gap-10">
+    {children}
+  </div>
 );
+
+/** Every section on a page starts with this, so they line up and match. */
+export const Heading = ({ children }: { children: React.ReactNode }) => (
+  <h2 className="text-lg font-semibold">{children}</h2>
+);
+
+/** Says why there is nothing here, on the page itself instead of in a box. */
+export const Nothing = ({
+  className = "",
+  ...props
+}: Pick<
+  React.ComponentProps<typeof Empty>,
+  "title" | "description" | "contents" | "className"
+>) => <Empty {...props} className={`border-0 bg-transparent ${className}`} />;
 
 type Tab = { value: string; label: string; count?: number; content: React.ReactNode };
 export function PageTabs({ tabs, start }: { tabs: [Tab, ...Tab[]]; start?: string }) {
@@ -34,7 +61,8 @@ export function PageTabs({ tabs, start }: { tabs: [Tab, ...Tab[]]; start?: strin
   return (
     <div className="enter grid grid-cols-[minmax(0,1fr)] gap-6 [--i:1]">
       <Tabs
-        variant="underline"
+        variant="segmented"
+        className="w-fit max-w-full"
         value={value}
         onValueChange={setValue}
         tabs={tabs.map((tab) => ({
@@ -49,7 +77,7 @@ export function PageTabs({ tabs, start }: { tabs: [Tab, ...Tab[]]; start?: strin
   );
 }
 
-/** A card of rows, or a note about why there are none. */
+/** Rows with a thin line between them, or a note about why there are none. */
 export function Rows<T>({
   title,
   items,
@@ -63,15 +91,13 @@ export function Rows<T>({
   empty?: { title: string; description: string };
   children: (item: T) => React.ReactNode;
 }) {
-  if (items.length === 0) return empty ? <Empty {...empty} /> : null;
+  if (items.length === 0) return empty ? <Nothing {...empty} /> : null;
   return (
-    <section className="grid gap-3">
-      {title && <h2 className="px-6 font-medium">{title}</h2>}
-      <LayerCard className="p-2">
-        <GlideList items={items} itemKey={itemKey}>
-          {children}
-        </GlideList>
-      </LayerCard>
+    <section className="grid grid-cols-[minmax(0,1fr)] gap-2">
+      {title && <Heading>{title}</Heading>}
+      <GlideList items={items} itemKey={itemKey} bleed>
+        {children}
+      </GlideList>
     </section>
   );
 }

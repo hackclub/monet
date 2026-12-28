@@ -1,9 +1,9 @@
 "use client";
-import { Empty, LayerCard } from "@cloudflare/kumo";
+import { LayerCard } from "@cloudflare/kumo";
 
 import { AddMember } from "~/components/add-member";
 import { GlideList } from "~/components/glide-list";
-import { Page, PageHeader, RowText } from "~/components/page";
+import { Nothing, Page, PageHeader, RowText } from "~/components/page";
 import { Reveal } from "~/components/reveal";
 import { SeatDetail, SeatPayment } from "~/components/seat-row";
 import { copy } from "~/lib/copy";
@@ -23,7 +23,7 @@ export function StatementOverview({ data }: { data: OverviewData }) {
   const add = viewer.sponsor && <AddMember prices={prices} />;
   if (data.seats.length === 0 && data.recentBills.length === 0)
     return (
-      <Empty
+      <Nothing
         className="enter"
         title={copy.overview.noSeat.title}
         description={viewer.sponsor ? copy.overview.noSeat.sponsor : copy.overview.noSeat.member}
@@ -72,74 +72,52 @@ export function StatementOverview({ data }: { data: OverviewData }) {
     s.own !== null &&
     s.own.payer.id !== viewer.personId &&
     !(viewer.sponsor && s.own.team.sponsorId === viewer.personId);
-  const hasBills = s.groups.length > 0 || s.selfPaying.length > 0 || data.recentBills.length > 0;
-  const side = (
-    <>
-      {s.own && <YourSeat seat={s.own} prices={prices} asks={asks} me={viewer.personId} />}
-      <Schedule cycle={cycle} today={today} />
-    </>
-  );
-  // Someone whose sponsor pays has no bills, so what is usually beside them is the page.
-  if (!hasBills)
-    return (
-      <Page>
-        <PageHeader title={title} detail={detail} action={add} />
-        <div className="enter grid max-w-2xl items-start gap-12 sm:grid-cols-2 [--i:1]">{side}</div>
-      </Page>
-    );
   return (
     <Page>
-      <PageHeader title={title} detail={detail} action={add} />
+      <PageHeader greeting title={title} detail={detail} action={add} />
       {s.waiting.length > 0 && <WaitingForPayment seats={s.waiting} today={today} />}
-      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-12 lg:grid-cols-[minmax(0,1fr)_15rem] lg:gap-16">
-        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-12">
-          {(s.groups.length > 0 || s.selfPaying.length > 0) && (
-            <section aria-label={copy.statement.next} className="enter [--i:2]">
-              {s.groups.length > 0 && (
-                <LayerCard className="p-2">
-                  {s.groups.map((group) => (
-                    <Reveal
-                      key={group.id}
-                      defaultOpen={group.members.length <= OPEN_UP_TO}
-                      label={
-                        <span className="font-medium">
-                          {group.label ?? copy.statement.noSource}
-                        </span>
-                      }
-                      aside={
-                        <span className="font-medium tabular-nums">{formatCents(group.cents)}</span>
-                      }
-                    >
-                      <div className="pb-4">{people(group.members)}</div>
-                    </Reveal>
-                  ))}
-                  <div className="mx-4 flex items-baseline justify-between border-t border-kumo-line py-5">
-                    <span className="font-medium">{copy.statement.total}</span>
-                    <span className="text-xl font-semibold tabular-nums">
-                      {formatCents(s.cents)}
-                    </span>
-                  </div>
-                </LayerCard>
-              )}
-              {s.selfPaying.length > 0 && (
-                <div className="mt-2 px-2 text-kumo-subtle">
-                  <Reveal
-                    label={
-                      s.collecting
-                        ? copy.statement.alreadyPaid(s.selfPaying.length)
-                        : copy.statement.notOnBill(s.selfPaying.length)
-                    }
-                  >
-                    {people(s.selfPaying)}
-                  </Reveal>
-                </div>
-              )}
-            </section>
+      {(s.groups.length > 0 || s.selfPaying.length > 0) && (
+        <section aria-label={copy.statement.next} className="enter [--i:2]">
+          {s.groups.length > 0 && (
+            <LayerCard className="rounded-2xl p-2 shadow-none">
+              {s.groups.map((group) => (
+                <Reveal
+                  key={group.id}
+                  defaultOpen={group.members.length <= OPEN_UP_TO}
+                  label={
+                    <span className="font-medium">{group.label ?? copy.statement.noSource}</span>
+                  }
+                  aside={
+                    <span className="font-medium tabular-nums">{formatCents(group.cents)}</span>
+                  }
+                >
+                  <div className="pb-4">{people(group.members)}</div>
+                </Reveal>
+              ))}
+              <div className="mx-4 flex items-baseline justify-between border-t border-kumo-line py-4">
+                <span className="font-medium">{copy.statement.total}</span>
+                <span className="font-serif text-2xl tabular-nums">{formatCents(s.cents)}</span>
+              </div>
+            </LayerCard>
           )}
-          <RecentBills bills={data.recentBills} />
-        </div>
-        <aside className="enter grid gap-10 [--i:3]">{side}</aside>
-      </div>
+          {s.selfPaying.length > 0 && (
+            <div className="mt-2 -mx-4 text-kumo-subtle sm:mx-2">
+              <Reveal
+                label={
+                  s.collecting
+                    ? copy.statement.alreadyPaid(s.selfPaying.length)
+                    : copy.statement.notOnBill(s.selfPaying.length)
+                }
+              >
+                {people(s.selfPaying)}
+              </Reveal>
+            </div>
+          )}
+        </section>
+      )}
+      {s.own && <YourSeat seat={s.own} prices={prices} asks={asks} me={viewer.personId} />}
+      <Schedule cycle={cycle} today={today} />
+      <RecentBills bills={data.recentBills} />
     </Page>
   );
 }

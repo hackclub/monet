@@ -1,9 +1,6 @@
 "use client";
-import { Button } from "@cloudflare/kumo";
-import { MoonIcon, SunIcon } from "@phosphor-icons/react";
 import { useSyncExternalStore } from "react";
 
-import { copy } from "~/lib/copy";
 import { THEME_KEY } from "~/lib/theme";
 
 function subscribe(onChange: () => void) {
@@ -12,7 +9,8 @@ function subscribe(onChange: () => void) {
   return () => observer.disconnect();
 }
 
-export function ThemeToggle() {
+/** Which mode the page is in, and a way to switch it. */
+export function useTheme() {
   const dark = useSyncExternalStore(
     subscribe,
     () => document.documentElement.dataset.mode === "dark",
@@ -33,13 +31,5 @@ export function ThemeToggle() {
       // Storage is blocked, so the choice lasts for this page only.
     }
   };
-  return (
-    <Button
-      variant="ghost"
-      shape="square"
-      icon={dark ? SunIcon : MoonIcon}
-      aria-label={dark ? copy.topbar.toLight : copy.topbar.toDark}
-      onClick={toggle}
-    />
-  );
+  return { dark, toggle };
 }
