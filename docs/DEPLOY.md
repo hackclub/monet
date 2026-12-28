@@ -70,7 +70,7 @@ People who unsubscribed from Hack Club email get none of these, and Monet cannot
 
 ### 8. Set up the Airtable copy
 
-Run `bun run airtable:columns` before the first `airtable:sync`, and again whenever a release adds a column. Each column's description in Airtable says whether people can edit it. If someone renames or deletes a column, the sync fails with `Airtable answered 422` until the column is back, and nothing in Monet changes.
+Run `bun run airtable:columns` before the first `airtable:sync`, and again whenever a release adds a column. If a table still goes by another column than Monet needs, it is renamed to `Teams (old)`, for example, and a new one is made. The next sync fills it. Notes stay behind in the old table, which you can then delete. Each column's description in Airtable says whether people can edit it. If someone renames or deletes a column, the sync fails with `Airtable answered 422` until the column is back, and nothing in Monet changes.
 
 ## Everyday
 

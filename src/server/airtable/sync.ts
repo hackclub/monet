@@ -20,7 +20,10 @@ import type { Airtable, AirtableRow, Column, Fields } from "./client";
 
 export type Base = Pick<Airtable, "list" | "create" | "update">;
 
-/** How Monet knows which row is which. */
+/**
+ * How Monet knows which row is which. Names can be the same, so this is the first column, which
+ * Airtable uses as the name of a row. Where a row is about another one, it has that one's ID too.
+ */
 const ID = "Monet ID";
 const FILLED = "Monet fills this in. Changes made here are put back.";
 const EDITABLE = "You can edit this. Monet picks it up within a few minutes.";
@@ -54,8 +57,9 @@ const label = (value: string) =>
 const maybe = (value: string | null | undefined) => (value ? label(value) : null);
 
 export const syncedTables: Record<string, Column[]> = {
-  Teams: [text("Team", EDITABLE), text("Sponsor"), notes, text(ID)],
+  Teams: [text(ID), text("Team", EDITABLE), text("Sponsor"), notes, text("Sponsor ID")],
   Seats: [
+    text(ID),
     text("Person"),
     text("Claude email"),
     text("Team"),
@@ -64,8 +68,11 @@ export const syncedTables: Record<string, Column[]> = {
     text("Paid by"),
     { name: "Purpose", description: EDITABLE, type: "multilineText" },
     notes,
-    text(ID),
+    text("Person ID"),
+    text("Team ID"),
+    text("Payer ID"),
   ],
+  // Codes are unique, and people know bills by them.
   Bills: [
     text("Code"),
     text("Person"),
@@ -83,6 +90,8 @@ export const syncedTables: Record<string, Column[]> = {
     day("Renewal"),
     notes,
     text(ID),
+    text("Seat ID"),
+    text("Payer ID"),
   ],
 };
 
@@ -101,13 +110,13 @@ const payers = alias(people, "payers");
 
 async function teamRows(db: Db): Promise<Wanted[]> {
   const rows = await db
-    .select({ id: teams.id, name: teams.name, sponsor: people.name })
+    .select({ id: teams.id, name: teams.name, sponsorId: people.id, sponsor: people.name })
     .from(teams)
     .innerJoin(people, eq(people.id, teams.sponsorId))
     .orderBy(asc(teams.createdAt), asc(teams.id));
-  return rows.map(({ id, name, sponsor }) => ({
+  return rows.map(({ id, name, sponsorId, sponsor }) => ({
     id,
-    fields: { Team: oneLine(name), Sponsor: oneLine(sponsor) },
+    fields: { Team: oneLine(name), Sponsor: oneLine(sponsor), "Sponsor ID": sponsorId },
     edit: {
       column: "Team",
       longest: 100,
@@ -152,6 +161,9 @@ async function seatRows(db: Db): Promise<Wanted[]> {
       Seat: maybe(account.seat ?? account.goalSeat),
       "Paid by": payer && oneLine(payer),
       Purpose: membership?.purpose?.trim() || null,
+      "Person ID": account.personId,
+      "Team ID": membership?.teamId ?? null,
+      "Payer ID": membership?.payerId ?? null,
     },
     edit: {
       column: "Purpose",
@@ -184,6 +196,8 @@ async function billRows(db: Db): Promise<Wanted[]> {
       Status: label(bill.status),
       "Billed on": bill.billedOn,
       Renewal: renewsOn,
+      "Seat ID": bill.accountId,
+      "Payer ID": bill.payerId,
     },
   }));
 }

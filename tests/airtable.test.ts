@@ -55,6 +55,8 @@ class PretendBase implements Base {
 let base: PretendBase;
 let team: string;
 let seat: string;
+let sponsorId: string;
+let memberId: string;
 const run = () => syncAirtable(db, base, "2026-12-28");
 const NOTHING = { added: 0, changed: 0, edits: 0 };
 const cells = (table: string) => base.tables[table]!.map((row) => row.fields);
@@ -79,6 +81,8 @@ beforeEach(async () => {
       goalSeat: "premium",
     })
     .returning();
+  sponsorId = sponsor!.id;
+  memberId = member!.id;
   team = madeTeam!.id;
   seat = account!.id;
   await db
@@ -113,6 +117,9 @@ test("teams, seats and bills are copied once, and then only what changed", async
       Seat: "Premium",
       "Paid by": "Robin",
       Purpose: "Lesson plans",
+      "Person ID": memberId,
+      "Team ID": team,
+      "Payer ID": sponsorId,
     },
   ]);
   expect(cells("Bills")).toMatchObject([
@@ -124,6 +131,23 @@ test("teams, seats and bills are copied once, and then only what changed", async
   await db.update(bills).set({ status: "paid" });
   expect(await run()).toEqual({ added: 0, changed: 1, edits: 0 });
   expect(cells("Bills")).toMatchObject([{ Status: "Paid" }]);
+});
+
+test("teams and people with the same name stay apart", async () => {
+  const [twin] = await db.insert(people).values({ name: "Robin" }).returning();
+  const [other] = await db
+    .insert(teams)
+    .values({ sponsorId: twin!.id, name: "Robin's team" })
+    .returning();
+  await run();
+  expect(cells("Teams").map((row) => [row["Monet ID"], row["Sponsor ID"]])).toEqual([
+    [team, sponsorId],
+    [other!.id, twin!.id],
+  ]);
+  base.set("Teams", base.tables.Teams![1]!.id, { Team: "Events" });
+  expect(await run()).toEqual({ added: 0, changed: 0, edits: 1 });
+  expect(await teamName()).toBe("Robin's team");
+  expect(cells("Seats")).toMatchObject([{ Team: "Robin's team", "Team ID": team }]);
 });
 
 test("a purpose or team name edited in Airtable reaches Monet, with an audit entry", async () => {
@@ -221,6 +245,7 @@ test("two runs never overlap", async () => {
 test("requests are spaced out, every page is read, and only missing columns are added", async () => {
   const real = globalThis.fetch;
   const calls: { url: string; method: string; body: any; at: number }[] = [];
+  let primary = "fld2";
   const record = { id: "rec1", createdTime: "2026-12-28T00:00:00.000Z", fields: {} };
   globalThis.fetch = mock(async (url: string, init: RequestInit) => {
     calls.push({
@@ -229,8 +254,14 @@ test("requests are spaced out, every page is read, and only missing columns are 
       body: init.body && JSON.parse(String(init.body)),
       at: Date.now(),
     });
+    const fields = [
+      { id: "fld1", name: "Team" },
+      { id: "fld2", name: "Monet ID" },
+    ];
     if (url.includes("/meta/"))
-      return Response.json({ tables: [{ id: "tbl1", name: "Teams", fields: [{ name: "Team" }] }] });
+      return Response.json({
+        tables: [{ id: "tbl1", name: "Teams", primaryFieldId: primary, fields }],
+      });
     return Response.json({ records: [record], ...(!url.includes("offset") && { offset: "p2" }) });
   }) as unknown as typeof fetch;
   try {
@@ -242,10 +273,24 @@ test("requests are spaced out, every page is read, and only missing columns are 
 
     calls.length = 0;
     const { Teams, Bills } = syncedTables;
-    const added = await airtable.addMissing({ Teams: Teams!, Bills: Bills! });
-    expect(added).toEqual(["Teams: Sponsor", "Teams: Notes", "Teams: Monet ID", "Bills"]);
+    const tables = { Teams: Teams!, Bills: Bills! };
+    expect(await airtable.addMissing(tables, ["Teams", "Bills"])).toEqual([
+      "Teams: Sponsor",
+      "Teams: Notes",
+      "Teams: Sponsor ID",
+      "Bills",
+    ]);
     expect(calls.map(({ method }) => method)).toEqual(["GET", "POST", "POST", "POST", "POST"]);
     expect(calls[4]!.body).toMatchObject({ name: "Bills" });
+
+    // A table whose rows go by something else makes way for a new one, and keeps its rows.
+    primary = "fld1";
+    calls.length = 0;
+    await airtable.addMissing({ Teams: Teams! }, ["Teams"]);
+    expect(calls.map(({ method }) => method)).toEqual(["GET", "PATCH", "POST"]);
+    expect(calls[1]!.url).toEndWith("/tables/tbl1");
+    expect(calls[1]!.body).toEqual({ name: "Teams (old)" });
+    expect(calls[2]!.body.fields[0]).toMatchObject({ name: "Monet ID" });
   } finally {
     globalThis.fetch = real;
   }

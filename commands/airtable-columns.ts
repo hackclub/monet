@@ -10,5 +10,8 @@ if (!airtable) {
   process.exit(1);
 }
 installOutboundGuard();
-const added = await airtable.addMissing({ ...emailTables(false), ...syncedTables });
+const added = await airtable.addMissing(
+  { ...emailTables(false), ...syncedTables },
+  Object.keys(syncedTables),
+);
 console.log(added.length > 0 ? `Added: ${added.join(", ")}` : "Everything is there already.");
