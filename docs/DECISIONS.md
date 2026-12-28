@@ -137,3 +137,8 @@ Answers and changes made since the scope, newest last. The scope itself is not i
 - Usage and unused seats are not shown. The member list does not include usage.
 - Before cutover, the pretend HCB pages and tables have to be removed, and the real HCB and Slack versions written and tried.
 - An admin on the clearinghouse's team has to connect HCB before the first real billing day, so Monet can read donations and send refunds.
+  | The trial covers the renewal on 26 January 2027. Everyone moves to Monet in February if it goes well | Barnav | One cycle next to the current bot, with nothing charged or sent |
+  | Admins can put everyone on teams from one file. Sponsors in it are named by their Claude email, or by the email they sign in with | Claude Code | The current bot has no record of sponsors, so someone has to write them down. The file gives nobody a role or a login |
+  | A sponsor who was imported gets their team when they use their setup link | Claude Code | They may not have signed in to Monet yet |
+  | The ledger check matches HCB transfers by amount | Claude Code | HCB's CSV export has no payment codes and no transaction IDs |
+  | An admin can mark bills as paid to the current bot, only during the trial | Claude Code | Otherwise Monet would list everyone as unpaid. Remove the ledger check and the warning on the queue at cutover |

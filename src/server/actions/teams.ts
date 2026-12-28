@@ -58,19 +58,29 @@ export function setPayer(ctx: ActionContext, input: SetPayer) {
         .where(eq(fundingSources.id, input.sourceId));
       if (source?.personId !== payerId) return refuse("notTheirSource");
     }
-    const fundingOverrideId = input.sourceId ?? null;
-    await tx
-      .update(memberships)
-      .set({ payerId, fundingOverrideId })
-      .where(eq(memberships.id, membership.id));
-    if (payerId !== membership.payerId) await handOverBills(scope, account.id, payerId);
-    await audit(scope, {
-      action: "member.payer",
-      target: account.id,
-      before: { payerId: membership.payerId, sourceId: membership.fundingOverrideId },
-      after: { payerId, sourceId: fundingOverrideId },
-    });
+    await changePayer(scope, membership, payerId, input.sourceId ?? null);
     return { payerId };
+  });
+}
+
+/** Does not check who is asking, or whose source it is. */
+export async function changePayer(
+  scope: Scope,
+  membership: NonNullable<Found["membership"]>,
+  payerId: string,
+  fundingOverrideId: string | null,
+) {
+  const { accountId } = membership;
+  await scope.tx
+    .update(memberships)
+    .set({ payerId, fundingOverrideId })
+    .where(eq(memberships.id, membership.id));
+  if (payerId !== membership.payerId) await handOverBills(scope, accountId, payerId);
+  await audit(scope, {
+    action: "member.payer",
+    target: accountId,
+    before: { payerId: membership.payerId, sourceId: membership.fundingOverrideId },
+    after: { payerId, sourceId: fundingOverrideId },
   });
 }
 
@@ -98,6 +108,15 @@ async function finishMove(scope: Scope, { account, membership, team }: Found, to
   });
 }
 
+/** Also calls off a move that waits for a sponsor. Does not check who is asking. */
+export async function moveNow(scope: Scope, found: Found, toTeamId: string) {
+  await scope.tx
+    .update(teamMoves)
+    .set({ status: "declined" })
+    .where(and(eq(teamMoves.accountId, found.account.id), eq(teamMoves.status, "waiting")));
+  await finishMove(scope, found, toTeamId);
+}
+
 /** Operators move people right away. Between sponsors, the other one has to accept. */
 export function moveMember(ctx: ActionContext, input: { accountId: string; toTeamId: string }) {
   return inTransaction(ctx, async (scope) => {
@@ -110,11 +129,7 @@ export function moveMember(ctx: ActionContext, input: { accountId: string; toTea
     const decision = authorize(viewer, "moveMember", { sponsored: target.sponsored || receiving });
     if (to.id === team.id) refuse("sameTeam");
     if (decision === "allow") {
-      await tx
-        .update(teamMoves)
-        .set({ status: "declined" })
-        .where(and(eq(teamMoves.accountId, account.id), eq(teamMoves.status, "waiting")));
-      await finishMove(scope, found, to.id);
+      await moveNow(scope, found, to.id);
       return { status: "done" } as const;
     }
     const now = new Date();
