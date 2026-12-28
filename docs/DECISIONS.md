@@ -117,6 +117,8 @@ Answers and changes made since the scope, newest last. The scope itself is not i
 | `Notes` exists only in Airtable, and Monet never reads it                                                          | Claude Code | Admins can use it freely                                                                                                                                         |
 | Monet never deletes an Airtable row, and leaves rows and columns it did not add alone                              | Claude Code | People can add their own                                                                                                                                         |
 | Each command waits a second between Airtable requests                                                              | Barnav      | Asked for 1 to 2 a second. At most two commands run at once                                                                                                      |
+| Pages slide up once as a whole, and skeletons come from Skullet                                                    | Barnav      | The staggered fades between pages looked AI-made                                                                                                                 |
+| Skullet only draws the fallback inside React's own Suspense                                                        | Claude Code | Its own Suspense keeps loaded pages in localStorage, with names in their labels, and 0.0.3 cannot turn that off                                                  |
 
 ## Open
 

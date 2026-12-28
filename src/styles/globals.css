@@ -130,28 +130,18 @@ body {
   }
 }
 
-/* Sections rise into place one after another. Set --i to choose the order. */
-.enter {
-  animation: enter 600ms var(--ease-glide) calc(var(--i, 0) * 70ms) backwards;
+/* The one entrance: a page slides up as a single piece, quickly, and only once. */
+.slide-up {
+  animation: slide-up 280ms var(--ease-glide) backwards;
 }
-.draw {
-  transform-origin: left;
-  animation: draw 900ms var(--ease-glide) 300ms backwards;
-}
-@keyframes enter {
+@keyframes slide-up {
   from {
     opacity: 0;
-    transform: translateY(10px);
-  }
-}
-@keyframes draw {
-  from {
-    transform: scaleX(0);
+    transform: translateY(24px);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .enter,
-  .draw {
+  .slide-up {
     animation: none;
   }
 }

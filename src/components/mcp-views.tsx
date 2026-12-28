@@ -142,9 +142,9 @@ export function McpRequestsView({ data }: { data: McpRequestsData }) {
         title={copy.pages.mcpRequests.title}
         detail={data.canApprove ? undefined : text.ownersOnly}
       />
-      {nothing && <Nothing className="enter" {...text.noRequests} />}
+      {nothing && <Nothing {...text.noRequests} />}
       {data.waiting.length > 0 && (
-        <section className="enter grid gap-4 [--i:1]">
+        <section className="grid gap-4">
           <Heading>{text.waiting}</Heading>
           {data.waiting.map((request) => (
             <LayerCard key={request.id} className="grid gap-5 rounded-2xl p-6 shadow-none">
@@ -185,15 +185,13 @@ export function McpRequestsView({ data }: { data: McpRequestsData }) {
           ))}
         </section>
       )}
-      <div className="enter [--i:2]">
-        <Rows title={text.answered} items={data.answered} itemKey={(r) => r.id}>
-          {(request) => (
-            <RowText title={request.name}>
-              {text.reviewedBy(text.status[request.status], request.reviewer ?? "")}
-            </RowText>
-          )}
-        </Rows>
-      </div>
+      <Rows title={text.answered} items={data.answered} itemKey={(r) => r.id}>
+        {(request) => (
+          <RowText title={request.name}>
+            {text.reviewedBy(text.status[request.status], request.reviewer ?? "")}
+          </RowText>
+        )}
+      </Rows>
     </Page>
   );
 }

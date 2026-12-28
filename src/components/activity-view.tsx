@@ -16,13 +16,9 @@ export function ActivityView({ items }: { items: ActivityItem[] }) {
   return (
     <Page>
       <PageHeader title={copy.pages.activity.title} />
-      {days.length === 0 && <Nothing className="enter" {...text.empty} />}
-      {days.map(([day, list], i) => (
-        <section
-          key={day}
-          className="enter grid grid-cols-[minmax(0,1fr)] gap-2"
-          style={{ "--i": Math.min(i + 1, 6) } as React.CSSProperties}
-        >
+      {days.length === 0 && <Nothing {...text.empty} />}
+      {days.map(([day, list]) => (
+        <section key={day} className="grid grid-cols-[minmax(0,1fr)] gap-2">
           <Heading>
             <time dateTime={day}>{formatLongDay(day)}</time>
           </Heading>

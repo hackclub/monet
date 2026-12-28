@@ -43,6 +43,7 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "server-only": "^0.0.1",
+    "skullet": "0.0.3",
     "superjson": "^2.2.7",
     "zod": "^4.6.7"
   },

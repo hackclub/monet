@@ -24,7 +24,6 @@ export function StatementOverview({ data }: { data: OverviewData }) {
   if (data.seats.length === 0 && data.recentBills.length === 0)
     return (
       <Nothing
-        className="enter"
         title={copy.overview.noSeat.title}
         description={viewer.sponsor ? copy.overview.noSeat.sponsor : copy.overview.noSeat.member}
         contents={add}
@@ -77,7 +76,7 @@ export function StatementOverview({ data }: { data: OverviewData }) {
       <PageHeader greeting title={title} detail={detail} action={add} />
       {s.waiting.length > 0 && <WaitingForPayment seats={s.waiting} today={today} />}
       {(s.groups.length > 0 || s.selfPaying.length > 0) && (
-        <section aria-label={copy.statement.next} className="enter [--i:2]">
+        <section aria-label={copy.statement.next}>
           {s.groups.length > 0 && (
             <LayerCard className="rounded-2xl p-2 shadow-none">
               {s.groups.map((group) => (

@@ -29,9 +29,9 @@ export function MembersView({ data }: { data: MembersData }) {
         }
       />
       {seats.length === 0 ? (
-        <Nothing className="enter" {...text.empty} />
+        <Nothing {...text.empty} />
       ) : (
-        <div className="enter grid grid-cols-[minmax(0,1fr)] gap-4 [--i:1]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
           <Input
             type="search"
             aria-label={text.search}
