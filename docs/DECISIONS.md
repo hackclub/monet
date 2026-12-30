@@ -127,6 +127,15 @@ Answers and changes made since the scope, newest last. The scope itself is not i
 | Paid bills say "Paid". Seats still show a status only when something is not normal                                                                            | Barnav      | Asked on 28 December 2026. Whether a bill is paid is the main thing about it                                                                                     |
 | The sidebar shows how much work waits for an admin, and still loads when that count fails                                                                     | Claude Code | The links matter more than the number                                                                                                                            |
 
+## 2026-12-30
+
+| Decision                                                                                                                                  | Who                                   | Why                                                                                                                                         |
+| ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| People link the Claude email they already use, instead of moving to their Hack Club one                                                   | Barnav, from Claude Code's suggestion | Claude cannot change the email of an account or move chats to another one, and every move would need an admin and a free seat               |
+| Their sponsor confirms the email, or an admin when the seat has no team or already belongs to someone. Nobody confirms their own          | Barnav                                | Typing an email proves nothing, and a wrong link hands over a seat and its bills. Emailed codes would need Loops, which is still a dry run  |
+| Someone whose Hack Club email is the same as their Claude email gets their seat at sign-in. This replaces "never matches people by email" | Barnav                                | In its source, Hack Club Auth always says an email is verified, but its sign-up, sign-in and email change do each send a code or link to it |
+| Asking looks the same whether or not the email has a seat, and works 5 times a day                                                        | Claude Code                           | Anyone with a Hack Club account can sign in, so it must not show who has a seat                                                             |
+
 ## Open
 
 - **Before production:** infra ticket INFR#42156, filed on 25 December 2026, will be handled after the holidays. It asks for `claude-sponsor` (with Full-timers inside), `claude-operator` and `claude-owner`. Once they exist, add them on the Groups & Access tab of both the development and production apps, then delete `TEMPORARY_ROLES` and its code.

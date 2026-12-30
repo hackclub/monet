@@ -73,6 +73,37 @@ export const claudeAccounts = pgTable(
   ],
 );
 
+/**
+ * Someone says a Claude email is theirs, and a sponsor or admin answers. The email is kept as typed,
+ * and what it belongs to is looked up each time, because that can change while it waits.
+ */
+export const linkRequests = pgTable(
+  "link_requests",
+  {
+    id: id(),
+    personId: text("person_id")
+      .notNull()
+      .references(() => people.id),
+    claudeEmail: text("claude_email").notNull(),
+    status: text("status", { enum: ["waiting", "accepted", "declined", "canceled"] })
+      .notNull()
+      .default("waiting"),
+    reviewerId: text("reviewer_id").references(() => people.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("link_requests_email_idx").on(t.claudeEmail),
+    uniqueIndex("link_requests_one_waiting_idx")
+      .on(t.personId)
+      .where(sql`${t.status} = 'waiting'`),
+    check("link_requests_email_lowercase", sql`${t.claudeEmail} = lower(${t.claudeEmail})`),
+    check(
+      "link_requests_reviewed",
+      sql`${t.status} in ('waiting', 'canceled') or ${t.reviewerId} is not null`,
+    ),
+  ],
+);
+
 export const teams = pgTable("teams", {
   id: id(),
   sponsorId: text("sponsor_id")

@@ -79,6 +79,10 @@ export const copy = {
       "Connect your own HCB account on the Billing page first. You have to be on the team of the organization that collects the money.",
     alreadyLinked: "This person has already set up Monet.",
     badLink: "This link no longer works. Ask your sponsor for a new one.",
+    tooManyLinks: "You have tried a lot of emails today. Try again tomorrow, or ask your sponsor.",
+    ownLink: "Someone else has to confirm your own email.",
+    noSeatWithEmail: "Nobody has a seat in Claude with that email.",
+    pickTeam: "Pick a team for this seat first.",
     ownRefund: "Someone else has to approve a refund that goes to you.",
   },
   topbar: {
@@ -147,7 +151,7 @@ export const copy = {
     noSeat: {
       title: "You do not have a Claude seat",
       sponsor: "Add yourself or someone on your team.",
-      member: "Ask your sponsor to add you. If they already did, Monet cannot match it to you yet.",
+      member: "Ask your sponsor to add you.",
     },
   },
   seatMenu: {
@@ -385,6 +389,39 @@ export const copy = {
     submit: "Make link",
     done: "Done",
   },
+  link: {
+    title: "Already have a Claude seat?",
+    detail: "It may be on another email than your Hack Club account. Tell Monet which one.",
+    button: "Link my Claude email",
+    waiting: "Waiting for someone to confirm your email",
+    waitingDetail: (email: string) =>
+      `You said ${email} is yours. Your seat shows here once a sponsor or an admin agrees.`,
+    declinedDetail: (email: string) =>
+      `${email} was not confirmed. Check the spelling, or ask your sponsor.`,
+    change: "Use another email",
+    sent: "Sent. Someone will confirm it is yours",
+    form: {
+      title: "Link your Claude email",
+      description: "Your sponsor or an admin confirms it is yours. Nothing changes in Claude.",
+      hint: "The email you sign in to Claude with.",
+      submit: "Send",
+    },
+    section: "Emails to confirm",
+    emails: (login: string | null, claude: string) =>
+      `Signs in with ${login ?? "an unknown email"}, and says ${claude} is theirs`,
+    states: {
+      ready: (holder: string, team: string) => `That is the seat for ${holder} on ${team}`,
+      no_team: () => "That seat is not on a team yet",
+      taken: (holder: string) => `That seat already belongs to ${holder}`,
+      none: () => "Nobody has a seat with that email",
+    } as Record<"ready" | "no_team" | "taken" | "none", (holder: string, team: string) => string>,
+    yours: "Someone else has to confirm this",
+    pick: {
+      title: (name: string) => `Pick a team for ${name}`,
+      description: "They keep their seat and are billed from the next renewal.",
+      own: "Their own team",
+    },
+  },
   join: {
     title: (name: string) => `Is this seat yours, ${name}?`,
     description: (email: string, team: string, viewer: string) =>
@@ -606,6 +643,11 @@ export const copy = {
       "invoice.set": (who: string) => `${who} entered Claude's invoice`,
       "seat.link": (who: string, about: string) => `${who} made a setup link for ${about}`,
       "seat.claim": (who: string) => `${who} set up Monet with a setup link`,
+      "seat.match": (who: string) => `${who} was matched to their seat by email`,
+      "link.ask": (who: string) => `${who} asked to link a Claude email`,
+      "link.accepted": (who: string, about: string) =>
+        `${who} confirmed the Claude email of ${about}`,
+      "link.declined": (who: string) => `${who} did not confirm a Claude email`,
       "refund.approve": (who: string) => `${who} approved a refund`,
       "prices.change": (who: string) => `${who} changed the seat prices`,
       "source.change": (who: string) => `${who} changed a funding source`,
@@ -623,6 +665,10 @@ export const copy = {
       suspended: "a seat that was suspended",
       team_move: "a team move to accept",
       seat_request: "a seat request to answer",
+      link_request: "a Claude email to confirm",
+      link_request_admin: "a Claude email to confirm",
+      link_accepted: "their Claude email was confirmed",
+      link_declined: "their Claude email was not confirmed",
       mcp_approved: "their server was approved",
       mcp_declined: "their server was declined",
       hcb_signed_out: "HCB signed them out",
@@ -638,6 +684,7 @@ export const copy = {
       mismatches: "Mismatches",
       transfers: "Transfers",
       refunds: "Refunds",
+      links: "Emails",
     },
     detail: (listOn: string | null, toCheck: number) => {
       const list = listOn
@@ -662,6 +709,10 @@ export const copy = {
     startedEarly: "Added to the queue. The bill still has to be paid",
     none: { title: "The queue is empty", description: "Paid seat changes wait here for an admin." },
     noTransfers: { title: "No transfers", description: "Team moves waiting for a sponsor." },
+    noLinks: {
+      title: "No emails to confirm",
+      description: "People whose Claude email differs from their Hack Club one wait here.",
+    },
     noRefunds: { title: "No refunds", description: "Money to give back waits here for approval." },
     refund: (to: string, code: string) => `${to}, for ${code}`,
     reasons: {
@@ -847,6 +898,7 @@ export const copy = {
       days === 0 ? "Oldest from today" : `Oldest waiting ${days} ${days === 1 ? "day" : "days"}`,
     mismatches: "Mismatches",
     moves: "Transfers",
+    links: "Emails to confirm",
     refunds: "Refunds to approve",
     mcp: "MCP requests",
     clear: "Nothing waiting",
@@ -952,6 +1004,22 @@ export const copy = {
     seat_request: () => ({
       text: "Someone on your team is asking for a different Claude seat.",
       path: "/team",
+    }),
+    link_request: () => ({
+      text: "Someone says a Claude seat on your team is theirs. Check that it is.",
+      path: "/team",
+    }),
+    link_request_admin: () => ({
+      text: "Someone says a Claude email is theirs. Check that it is.",
+      path: "/admin/queue",
+    }),
+    link_accepted: () => ({
+      text: "Your Claude email was confirmed, so your seat is in Monet now.",
+      path: "/",
+    }),
+    link_declined: () => ({
+      text: "Your Claude email was not confirmed. Check the spelling, or ask your sponsor.",
+      path: "/",
     }),
     mcp_approved: (m) => ({ text: `${m.name} was approved.`, path: "/mcp-servers" }),
     mcp_declined: (m) => ({ text: `${m.name} was declined.`, path: "/mcp-servers" }),

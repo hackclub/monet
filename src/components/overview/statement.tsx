@@ -2,6 +2,7 @@
 import { Anchor } from "~/components/anchor";
 import { AddMember } from "~/components/add-member";
 import { GlideList } from "~/components/glide-list";
+import { LinkEmail } from "~/components/link-email";
 import { MemberName } from "~/components/member-profile";
 import { Card, Nothing, Page, PageHeader, RowText } from "~/components/page";
 import { Reveal } from "~/components/reveal";
@@ -23,11 +24,14 @@ export function StatementOverview({ data }: { data: OverviewData }) {
   const add = viewer.sponsor && <AddMember prices={prices} />;
   if (data.seats.length === 0 && data.recentBills.length === 0)
     return (
-      <Nothing
-        title={copy.overview.noSeat.title}
-        description={viewer.sponsor ? copy.overview.noSeat.sponsor : copy.overview.noSeat.member}
-        contents={add}
-      />
+      <Page>
+        <Nothing
+          title={copy.overview.noSeat.title}
+          description={viewer.sponsor ? copy.overview.noSeat.sponsor : copy.overview.noSeat.member}
+          contents={add}
+        />
+        <LinkEmail asked={data.asked} />
+      </Page>
     );
 
   const people = (seats: SeatView[]) => (
@@ -117,6 +121,7 @@ export function StatementOverview({ data }: { data: OverviewData }) {
           )}
         </section>
       )}
+      {!s.own && <LinkEmail asked={data.asked} />}
       {s.own && <YourSeat seat={s.own} prices={prices} asks={asks} me={viewer.personId} />}
       <Schedule cycle={cycle} today={today} />
       <RecentBills bills={data.recentBills} />

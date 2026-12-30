@@ -5,7 +5,9 @@ import { genericOAuth, jwt } from "better-auth/plugins";
 import { decodeJwt } from "jose";
 
 import { APP_SCOPES } from "~/lib/app-scopes";
+import { dayInNewYork } from "~/lib/format";
 import { resolveRole, type Role } from "~/lib/roles";
+import { linkByEmail } from "~/server/actions/links";
 import type { db as Database } from "~/server/db";
 import * as schema from "~/server/db/schema";
 import { grantClaim, mcpAddress } from "~/server/mcp/grants";
@@ -49,7 +51,7 @@ export function createAuth(options: Options) {
     },
     account: {
       encryptOAuthTokens: true,
-      // People are matched on their Hack Club Auth ID, never on email.
+      // Logins are matched on their Hack Club Auth ID, never on email. Seats: see linkByEmail.
       accountLinking: { enabled: false },
     },
     databaseHooks: {
@@ -82,6 +84,20 @@ export function createAuth(options: Options) {
               personId: saved!.id,
               signedInAt: new Date(),
             });
+            // Hack Club Auth always says an email is verified. That holds, because its sign-up,
+            // sign-in and email change all need a code or link sent to the address.
+            if (typeof claims.email === "string" && claims.email_verified === true) {
+              const viewer = { id: session.userId, personId: saved!.id, name: user.name, role };
+              const today = dayInNewYork(new Date());
+              // Without this they can still ask for their seat, so it never stops a sign-in.
+              await linkByEmail({ db, viewer, today, via: "web" }, claims.email).catch(
+                (error: unknown) =>
+                  console.error(
+                    "Sign-in: could not connect a seat:",
+                    error instanceof Error ? error.name : "",
+                  ),
+              );
+            }
             // Monet never calls Hack Club Auth again, so it keeps none of the tokens.
             await internalAdapter.updateAccount(account.id, {
               idToken: null,

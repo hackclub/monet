@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { claimSeat, makeSetupLink } from "~/server/actions/claim";
+import { answerLink, requestLink } from "~/server/actions/links";
 import { atLeast } from "~/lib/roles";
 import { createTRPCRouter, signedInProcedure } from "~/server/api/trpc";
 import { addSource, disconnect, organizationChoices } from "~/server/hcb/connections";
@@ -22,6 +23,19 @@ export const setupRouter = createTRPCRouter({
   claim: signedInProcedure
     .input(z.object({ token: z.string().max(100) }))
     .mutation(({ ctx, input }) => claimSeat(ctx, input)),
+  requestLink: signedInProcedure
+    .input(z.object({ email: z.email().max(254) }))
+    .mutation(({ ctx, input }) => requestLink(ctx, input)),
+  answerLink: signedInProcedure
+    .input(
+      z.object({
+        requestId: z.uuid(),
+        accept: z.boolean(),
+        teamId: z.union([z.uuid(), z.literal("own")]).optional(),
+        payer: z.enum(["sponsor", "member"]).optional(),
+      }),
+    )
+    .mutation(({ ctx, input }) => answerLink(ctx, input)),
 });
 
 /** What the pretend HCB's own two pages do. It goes away with them at cutover. */

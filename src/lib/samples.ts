@@ -88,9 +88,17 @@ const overview = (sponsor: boolean): OverviewData => ({
   recentBills: times(3, bill),
   prices,
   cycle,
+  asked: null,
 });
 
-const teamPage: TeamData = { seats: times(5, seat), moves: [], requests: [], options, me: ME };
+const teamPage: TeamData = {
+  seats: times(5, seat),
+  moves: [],
+  links: [],
+  requests: [],
+  options,
+  me: ME,
+};
 
 const billing: BillingData = {
   hcb: "connected",
@@ -124,7 +132,7 @@ const activity: ActivityItem[] = times(8, (i) => ({
 const admin: AdminData = {
   renewsOn: RENEWS,
   seats: { limit: 150, taken: 100, standard: 80, premium: 15, waiting: 5 },
-  queue: { tasks: 3, oldestDays: 2, moves: 1, refunds: 0, mismatches: 0, mcp: 1 },
+  queue: { tasks: 3, oldestDays: 2, moves: 1, links: 0, refunds: 0, mismatches: 0, mcp: 1 },
   money: { due: 100000, failed: 0, collected: 100000, invoice: null },
   teams: times(4, (i) => ({ ...team, id: `team${i}`, members: 5, cents: 12500, unpaid: 0 })),
 };
@@ -175,6 +183,7 @@ const queue: QueueData = {
   unpaid: [],
   refunds: [],
   moves: [],
+  links: [],
 };
 
 export const samples = {

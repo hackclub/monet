@@ -196,6 +196,25 @@ test("each Hack Club account has one person, kept up to date at every sign-in", 
   ]);
 });
 
+test("signing in connects a seat on the same email, but only if the email is verified", async () => {
+  const [sponsor] = await sql`select id from people where hca_id = 'ident!robin'`;
+  const [team] =
+    await sql`insert into teams (sponsor_id, name) values (${sponsor!.id}, 'T') returning id`;
+  const [standIn] = await sql`insert into people (name) values ('Moss') returning id`;
+  const [seat] = await sql`insert into claude_accounts (person_id, claude_email, status, seat)
+    values (${standIn!.id}, 'moss@example.com', 'active', 'standard') returning id`;
+  await sql`insert into memberships (team_id, account_id, payer_id)
+    values (${team!.id}, ${seat!.id}, ${standIn!.id})`;
+  const holder = async () => (await sql`select person_id from claude_accounts`)[0]!.person_id;
+
+  const moss = { sub: "ident!moss", email: "Moss@example.com", name: "Moss" };
+  const first = await signIn({ ...moss, email_verified: false });
+  expect(first.session).not.toBeNull();
+  expect(await holder()).toBe(standIn!.id);
+  const again = await signIn(moss);
+  expect(await holder()).toBe(again.session!.user.personId);
+});
+
 test("someone Hack Club Auth turns away gets no session and lands on the sign-in page", async () => {
   const { callback, session } = await signIn(robin, "error=access_denied");
   expect(callback.headers.get("location")).toMatch(/\/sign-in\?error=access_denied/);

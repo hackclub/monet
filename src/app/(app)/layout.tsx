@@ -11,8 +11,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // Not awaited, so the page never waits for these numbers. Without them, the links still work.
   const waiting: Promise<Waiting> = atLeast(viewer.role, "operator")
     ? api.pages.waiting().then(
-        ({ mcp, tasks, mismatches, moves, refunds }) => ({
-          queue: tasks + mismatches + moves + refunds,
+        ({ mcp, tasks, mismatches, moves, links, refunds }) => ({
+          queue: tasks + mismatches + moves + links + refunds,
           mcpRequests: mcp,
         }),
         () => null,

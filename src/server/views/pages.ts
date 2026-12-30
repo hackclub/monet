@@ -19,10 +19,12 @@ import {
   auditLog,
   bills,
   claudeAccounts,
+  claudeMembers,
   cycles,
   donations,
   fundingSources,
   hcbConnections,
+  linkRequests,
   mcpRequests,
   memberships,
   outbox,
@@ -34,6 +36,7 @@ import {
   seatTasks,
   teamMoves,
   teams,
+  user,
 } from "~/server/db/schema";
 import { authorize } from "~/server/api/trpc";
 import { getHcb } from "~/server/hcb";
@@ -46,16 +49,24 @@ const LONG_LIST = 100;
 
 export async function overviewPage(ctx: ViewContext) {
   const me = ctx.viewer.personId;
-  const [seats, recentBills, prices] = await Promise.all([
+  const [seats, recentBills, prices, [asked]] = await Promise.all([
     seatViews(
       ctx,
       or(eq(claudeAccounts.personId, me), eq(memberships.payerId, me), eq(teams.sponsorId, me)),
     ),
     billViews(ctx, eq(bills.payerId, me), RECENT),
     priceView(ctx),
+    ctx.db
+      .select({ email: linkRequests.claudeEmail, status: linkRequests.status })
+      .from(linkRequests)
+      .where(eq(linkRequests.personId, me))
+      .orderBy(desc(linkRequests.createdAt))
+      .limit(1),
   ]);
   return {
     today: ctx.today,
+    /** The Claude email they last said is theirs. */
+    asked: asked ?? null,
     viewer: { personId: me, name: ctx.viewer.name, sponsor: atLeast(ctx.viewer.role, "sponsor") },
     seats,
     recentBills,
@@ -100,6 +111,65 @@ async function moveViews({ db, viewer }: ViewContext, onlyMine: boolean) {
 }
 export type MoveView = Awaited<ReturnType<typeof moveViews>>[number];
 
+const holders = alias(people, "holders");
+/** People who say a Claude email is theirs. A sponsor sees only those for seats on their team. */
+async function linkViews({ db, viewer }: ViewContext, onlyMine: boolean) {
+  const me = viewer.personId;
+  const rows = await db
+    .select({
+      request: linkRequests,
+      name: people.name,
+      role: people.role,
+      login: user.email,
+      accountId: claudeAccounts.id,
+      holder: holders,
+      team: teams,
+      listed: claudeMembers.seat,
+    })
+    .from(linkRequests)
+    .innerJoin(people, eq(people.id, linkRequests.personId))
+    .leftJoin(user, eq(user.personId, people.id))
+    .leftJoin(claudeAccounts, eq(claudeAccounts.claudeEmail, linkRequests.claudeEmail))
+    .leftJoin(holders, eq(holders.id, claudeAccounts.personId))
+    .leftJoin(
+      memberships,
+      and(eq(memberships.accountId, claudeAccounts.id), isNull(memberships.endsAt)),
+    )
+    .leftJoin(teams, eq(teams.id, memberships.teamId))
+    .leftJoin(claudeMembers, eq(claudeMembers.email, linkRequests.claudeEmail))
+    .where(
+      and(
+        eq(linkRequests.status, "waiting"),
+        onlyMine
+          ? and(eq(teams.sponsorId, me), isNull(holders.hcaId), ne(linkRequests.personId, me))
+          : undefined,
+      ),
+    )
+    .orderBy(asc(linkRequests.createdAt));
+  return rows.map(({ request, name, role, login, accountId, holder, team, listed }) => ({
+    id: request.id,
+    name,
+    login,
+    email: request.claudeEmail,
+    /** What accepting would do, or why it cannot be accepted. */
+    state: accountId
+      ? team
+        ? holder!.hcaId
+          ? ("taken" as const)
+          : ("ready" as const)
+        : ("none" as const)
+      : listed
+        ? ("no_team" as const)
+        : ("none" as const),
+    /** Who the seat is for now, as their sponsor typed it. */
+    holder: holder?.name ?? null,
+    team: team?.name ?? null,
+    canSponsor: atLeast(role, "sponsor"),
+    mine: request.personId === me,
+  }));
+}
+export type LinkView = Awaited<ReturnType<typeof linkViews>>[number];
+
 /** What the dialogs for a seat need to offer: prices, teams to move to, and sources to pay from. */
 async function choices(ctx: ViewContext, sourcesOf?: string) {
   const [prices, allTeams, sources] = await Promise.all([
@@ -122,9 +192,10 @@ export type Choices = Awaited<ReturnType<typeof choices>>;
 export async function teamPage(ctx: ViewContext) {
   const me = ctx.viewer.personId;
   const mine = eq(teams.sponsorId, me);
-  const [seats, moves, requests, options] = await Promise.all([
+  const [seats, moves, links, requests, options] = await Promise.all([
     seatViews(ctx, mine),
     moveViews(ctx, true),
+    linkViews(ctx, true),
     ctx.db
       .select({ id: seatRequests.id, seat: seatRequests.seat, name: people.name })
       .from(seatRequests)
@@ -139,7 +210,7 @@ export async function teamPage(ctx: ViewContext) {
       .orderBy(asc(seatRequests.createdAt)),
     choices(ctx, me),
   ]);
-  return { seats, moves, requests, options, me };
+  return { seats, moves, links, requests, options, me };
 }
 export type TeamData = Awaited<ReturnType<typeof teamPage>>;
 
@@ -359,7 +430,7 @@ export type ActivityItem = Awaited<ReturnType<typeof activityPage>>[number];
 export async function queuePage(ctx: ViewContext) {
   const { db, today, viewer } = ctx;
   const age = (created: Date) => Math.max(0, daysBetween(dayInNewYork(created), today));
-  const [tasks, unpaid, refundRows, moves, list, toCheck, allTeams, oddDonations] =
+  const [tasks, unpaid, refundRows, moves, links, list, toCheck, allTeams, oddDonations] =
     await Promise.all([
       db
         .select({
@@ -398,6 +469,7 @@ export async function queuePage(ctx: ViewContext) {
         .where(eq(refunds.status, "waiting"))
         .orderBy(asc(refunds.createdAt)),
       moveViews(ctx, false),
+      linkViews(ctx, false),
       readMismatches(db),
       db.$count(seatTasks, eq(seatTasks.status, "clicked")),
       db.select({ id: teams.id, name: teams.name }).from(teams).orderBy(asc(teams.name)),
@@ -451,6 +523,7 @@ export async function queuePage(ctx: ViewContext) {
       refused: refund.refusedOn !== null,
     })),
     moves,
+    links,
   };
 }
 export type QueueData = Awaited<ReturnType<typeof queuePage>>;
@@ -507,6 +580,7 @@ export async function waitingCounts(ctx: ViewContext) {
     tasks: queue.tasks.length,
     oldestDays: queue.tasks[0]?.days ?? 0,
     moves: queue.moves.length,
+    links: queue.links.length,
     refunds: queue.refunds.length + queue.donations.length,
     mismatches: queue.mismatches.length + queue.unknown.length,
     mcp,

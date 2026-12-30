@@ -36,6 +36,7 @@ export function AdminView({ data }: { data: AdminData }) {
       detail: "",
     },
     { kind: "transfer", name: text.moves, n: queue.moves, href: "/admin/queue", detail: "" },
+    { kind: "seat", name: text.links, n: queue.links, href: "/admin/queue", detail: "" },
     { kind: "refund", name: text.refunds, n: queue.refunds, href: "/admin/queue", detail: "" },
     { kind: "mcp", name: text.mcp, n: queue.mcp, href: "/admin/mcp-requests", detail: "" },
   ];
