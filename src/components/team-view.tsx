@@ -1,5 +1,6 @@
 "use client";
 import { AddMember } from "~/components/add-member";
+import { LinkRequests } from "~/components/link-email";
 import { Page, PageHeader, PageTabs, Rows, RowText } from "~/components/page";
 import { MemberName } from "~/components/member-profile";
 import { SeatMenu } from "~/components/seat-menu";
@@ -12,7 +13,7 @@ import type { TeamData } from "~/server/views/pages";
 import { api } from "~/trpc/react";
 
 export function TeamView({ data }: { data: TeamData }) {
-  const { seats, moves, requests, options, me } = data;
+  const { seats, moves, links, requests, options, me } = data;
   const { monthly, today, renewsOn } = options.prices;
   const change = useChange();
   const answer = api.members.answerSeatRequest.useMutation(
@@ -51,6 +52,7 @@ export function TeamView({ data }: { data: TeamData }) {
           </>
         )}
       </Rows>
+      <LinkRequests title={copy.link.section} links={links} />
       <PageTabs
         title={copy.teamPage.section}
         tabs={[

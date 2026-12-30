@@ -15,7 +15,8 @@ export default async function Join({ params }: PageProps<"/join/[token]">) {
   if (!viewer) redirect(`/sign-in?next=${encodeURIComponent(`/join/${token}`)}`);
   const found = await readSetupLink(db, viewer, token);
   if (!found) return <Centered title={text.bad.title} description={text.bad.description} />;
-  if (found.ownTeam)
+  if (found.kind === "linked") redirect("/");
+  if (found.kind === "ownTeam")
     return <Centered title={text.yours.title(found.name)} description={text.yours.description} />;
   return (
     <Centered

@@ -219,10 +219,13 @@ test("every logged action and every message has words on the activity page", () 
   const actions = found(/action: "([a-z]+\.[a-z]+)"/g);
   // These are put together from a word and a status in the code.
   for (const built of ["accepted", "declined"]) actions.add(`seat.${built}`);
+  for (const built of ["accepted", "declined"]) actions.add(`link.${built}`);
   for (const built of ["suspend", "remove"]) actions.add(`member.${built}`);
   for (const built of ["approved", "declined"]) actions.add(`mcp.${built}`);
   expect(Object.keys(copy.activityPage.changes).toSorted()).toEqual([...actions].toSorted());
   const notices = found(/notice: "([a-z_]+)"/g)
+    .add("link_accepted")
+    .add("link_declined")
     .add("mcp_approved")
     .add("mcp_declined");
   expect(Object.keys(copy.activityPage.messages).toSorted()).toEqual([...notices].toSorted());

@@ -6,6 +6,7 @@ import { Anchor, type AnchorKind } from "~/components/anchor";
 import { ImportList } from "~/components/import-list";
 import { ImportTeams } from "~/components/import-teams";
 import { LedgerCheck } from "~/components/ledger-check";
+import { LinkRequests } from "~/components/link-email";
 import { Mismatches } from "~/components/mismatches";
 import { Flag, Page, PageHeader, PageTabs, Rows, RowText } from "~/components/page";
 import { Transfers } from "~/components/transfers";
@@ -118,6 +119,12 @@ export function QueueView({ data }: { data: QueueData }) {
             label: text.tabs.mismatches,
             count: data.mismatches.length + data.unknown.length,
             content: <Mismatches data={data} />,
+          },
+          {
+            value: "links",
+            label: text.tabs.links,
+            count: data.links.length,
+            content: <LinkRequests links={data.links} teams={data.teams} empty={text.noLinks} />,
           },
           { value: "ledger", label: copy.ledger.tab, content: <LedgerCheck /> },
           {
